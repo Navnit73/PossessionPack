@@ -17,7 +17,7 @@ export type OrderRecord = {
   status: "pending" | "paid" | "failed" | "refunded";
   caseData: unknown;
   calculation: unknown;
-  provider: "razorpay" | "mock";
+  provider: "dodo" | "mock";
   providerOrderId?: string;
   providerPaymentId?: string;
   paidAt?: Date;
@@ -58,7 +58,7 @@ const OrderSchema = new Schema<OrderRecord>(
     },
     caseData: { type: Schema.Types.Mixed, required: true },
     calculation: { type: Schema.Types.Mixed, required: true },
-    provider: { type: String, enum: ["razorpay", "mock"], required: true },
+    provider: { type: String, enum: ["dodo", "mock"], required: true },
     providerOrderId: { type: String, index: true, sparse: true },
     providerPaymentId: { type: String },
     paidAt: { type: Date },

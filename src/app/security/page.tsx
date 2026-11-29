@@ -12,7 +12,7 @@ export const metadata = buildMetadata({
 
 const subprocessors = [
   ["MongoDB Atlas", "Database hosting", "Stores order and case data; provider-managed encryption at rest"],
-  ["Razorpay", "Payment processing", "Card data is handled by Razorpay; we never receive or store card numbers"],
+  ["Dodo Payments", "Payment processing", "Card data is handled by Dodo Payments; we never receive or store card numbers"],
   ["Application host", "Website and API hosting", "Serves the site and generates packs; HTTPS in transit"],
   ["Resend (optional)", "Transactional email", "Sends the receipt and download link if email is enabled"],
 ];
@@ -40,9 +40,9 @@ export default function SecurityPage() {
 
       <h2>Payments</h2>
       <p>
-        Card payments are processed by Razorpay&apos;s hosted checkout. We do not receive or store card numbers, CVVs or
-        bank credentials. Our servers receive a payment identifier and a signature, which we verify before releasing a
-        pack.
+        Card payments are processed by Dodo Payments&apos; hosted checkout. We do not receive or store card numbers, CVVs
+        or bank credentials. Our servers verify payment status via Dodo Payments&apos; API and Standard Webhooks
+        signatures before releasing a pack.
       </p>
 
       <h2>Access and downloads</h2>

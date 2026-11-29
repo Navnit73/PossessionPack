@@ -27,7 +27,7 @@ export default function PrivacyPage() {
       <ul>
         <li><strong>Checker:</strong> the answers you enter, which run in your browser. If you ask for the checklist, we store your email and the result summary.</li>
         <li><strong>Order:</strong> name, correspondence address, property address, tenant names, tenancy dates, rent, ground and compliance answers.</li>
-        <li><strong>Payment:</strong> email, order reference and the payment identifier from Razorpay. We do not receive or store card numbers.</li>
+        <li><strong>Payment:</strong> email, order reference and the payment identifier from Dodo Payments. We do not receive or store card numbers.</li>
         <li><strong>Technical:</strong> IP address and user agent for fraud prevention, security and rate limiting.</li>
         <li><strong>Support:</strong> the content of your emails to us.</li>
       </ul>
@@ -50,7 +50,7 @@ export default function PrivacyPage() {
 
       <h2>Who we share it with</h2>
       <ul>
-        <li><strong>Razorpay:</strong> payment processing. Razorpay handles card data under its own privacy policy.</li>
+        <li><strong>Dodo Payments:</strong> payment processing. Dodo Payments handles card data under its own privacy policy.</li>
         <li><strong>MongoDB Atlas:</strong> database hosting.</li>
         <li><strong>Hosting provider:</strong> application hosting.</li>
         <li><strong>Email provider:</strong> transactional email, if configured.</li>

@@ -55,7 +55,7 @@ export default function TermsPage() {
       <h2>6. Payment and delivery</h2>
       <p>
         Prices are shown in pounds sterling and include any applicable VAT unless stated otherwise. Payment is processed
-        by Razorpay. After a successful payment, the download page is shown and the pack is available for 30 days. If
+        by Dodo Payments. After a successful payment, the download page is shown and the pack is available for 30 days. If
         the download fails, contact us and we will restore access.
       </p>
 

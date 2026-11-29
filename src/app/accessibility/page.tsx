@@ -35,7 +35,7 @@ export default function AccessibilityPage() {
       <h2>Known limitations</h2>
       <ul>
         <li>The generated PDFs use a standard sans-serif font and a fixed layout. They are designed to be readable but are not tagged PDFs.</li>
-        <li>Razorpay&apos;s checkout is a third-party interface. We do not control its accessibility.</li>
+        <li>Dodo Payments&apos; hosted checkout is a third-party interface. We do not control its accessibility.</li>
         <li>Some legal terms are explained in plain English but may still be difficult to read. Contact us if you need a simpler explanation.</li>
       </ul>
 

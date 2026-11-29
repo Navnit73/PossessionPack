@@ -134,7 +134,7 @@ export default function PricingPage() {
 
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {[
-            ["Secure checkout", "Card payments are processed by Razorpay. We never see or store your card details.", <IconLock key="lock" className="h-5 w-5" />],
+            ["Secure checkout", "Card payments are processed by Dodo Payments. We never see or store your card details.", <IconLock key="lock" className="h-5 w-5" />],
             ["Instant delivery", "The download page appears after payment. The ZIP contains individual PDFs and a README.", <IconCheck key="check" className="h-5 w-5" />],
             ["No subscription", "One-off price. No auto-renewal. No monthly trap.", <IconCheck key="check2" className="h-5 w-5" />],
           ].map(([title, body, icon]) => (

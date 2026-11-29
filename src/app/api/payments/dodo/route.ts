@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOrderByAccessToken, setProviderOrderId } from "@/lib/store";
-import { getProduct } from "@/lib/products";
-import { createRazorpayOrder, mockPayments, publicRazorpayKey } from "@/lib/payments/razorpay";
+import { createDodoCheckoutSession, dodoConfigured, mockPayments } from "@/lib/payments/dodo";
+import { absoluteUrl } from "@/lib/site";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -34,37 +34,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ alreadyPaid: true, downloadToken: order.downloadToken });
   }
 
-  if (mockPayments()) {
+  if (mockPayments() || !dodoConfigured(order.product)) {
     return NextResponse.json(
       { error: "The payment provider is not configured. Please contact support." },
       { status: 400 },
     );
   }
 
-  const product = getProduct(order.product);
+  const landlordName =
+    typeof (order.caseData as { landlordName?: unknown } | null)?.landlordName === "string"
+      ? (order.caseData as { landlordName: string }).landlordName.trim()
+      : undefined;
+
+  const checkoutPath = `/checkout/${encodeURIComponent(order.orderId)}?t=${encodeURIComponent(order.accessToken)}`;
   try {
-    const razorpayOrder = await createRazorpayOrder({
-      amount: order.amount,
-      receipt: order.orderId,
-      notes: {
-        internalOrderId: order.orderId,
-        product: order.product,
-        email: order.email,
-      },
-    });
-    await setProviderOrderId(order.orderId, razorpayOrder.id);
-    return NextResponse.json({
-      keyId: publicRazorpayKey(),
-      razorpayOrderId: razorpayOrder.id,
-      amount: razorpayOrder.amount,
-      currency: razorpayOrder.currency,
-      name: "PossessionPack",
-      description: product.checkoutDescription,
+    const session = await createDodoCheckoutSession({
+      orderId: order.orderId,
+      product: order.product,
       email: order.email,
+      customerName: landlordName,
+      returnUrl: absoluteUrl(`${checkoutPath}&returned=1`),
+      cancelUrl: absoluteUrl(`${checkoutPath}&cancelled=1`),
+    });
+    await setProviderOrderId(order.orderId, session.sessionId);
+    return NextResponse.json({
+      checkoutUrl: session.checkoutUrl,
+      sessionId: session.sessionId,
       orderId: order.orderId,
     });
   } catch (error) {
-    console.error("Razorpay order creation failed", error);
+    console.error("Dodo checkout session creation failed", error);
     return NextResponse.json({ error: "Could not start the payment. Please try again." }, { status: 502 });
   }
 }

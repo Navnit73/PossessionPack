@@ -1,58 +1,66 @@
 import { NextResponse } from "next/server";
-import { verifyWebhookSignature } from "@/lib/payments/razorpay";
-import { getOrderByProviderOrderId, markPaid } from "@/lib/store";
+import { unwrapDodoWebhook } from "@/lib/payments/dodo";
+import { getOrderByOrderId, getOrderByProviderOrderId, markPaid } from "@/lib/store";
 import { fulfilOrder } from "@/lib/fulfilment";
+import { sendReceipt } from "@/lib/email";
+import { formatPrice, getProduct } from "@/lib/products";
+import { absoluteUrl } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type WebhookPayload = {
-  event?: string;
-  payload?: {
-    payment?: { entity?: { id?: string; order_id?: string; status?: string } };
-    order?: { entity?: { id?: string; status?: string } };
-  };
-};
-
 export async function POST(request: Request) {
   const raw = await request.text();
-  const signature = request.headers.get("x-razorpay-signature");
-  if (!verifyWebhookSignature(raw, signature)) {
+  const event = unwrapDodoWebhook(raw, {
+    "webhook-id": request.headers.get("webhook-id") ?? undefined,
+    "webhook-signature": request.headers.get("webhook-signature") ?? undefined,
+    "webhook-timestamp": request.headers.get("webhook-timestamp") ?? undefined,
+  });
+
+  if (!event) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
   }
 
-  let payload: WebhookPayload;
-  try {
-    payload = JSON.parse(raw) as WebhookPayload;
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON." }, { status: 400 });
-  }
-
-  const payment = payload.payload?.payment?.entity;
-  const orderEntity = payload.payload?.order?.entity;
-  const providerOrderId = payment?.order_id ?? orderEntity?.id;
-  const paymentId = payment?.id ?? `webhook_${Date.now()}`;
-
-  if (!providerOrderId) {
+  if (event.type !== "payment.succeeded") {
     return NextResponse.json({ ok: true, ignored: true });
   }
 
-  const order = await getOrderByProviderOrderId(providerOrderId);
+  const payment = event.data;
+  const rawOrderId = payment.metadata?.internalOrderId;
+  const internalOrderId = typeof rawOrderId === "string" ? rawOrderId : undefined;
+  const sessionId = payment.checkout_session_id ?? undefined;
+
+  const order =
+    (internalOrderId ? await getOrderByOrderId(internalOrderId) : null) ??
+    (sessionId ? await getOrderByProviderOrderId(sessionId) : null);
+
   if (!order) {
-    console.warn("Webhook for unknown order", providerOrderId);
+    console.warn("Dodo webhook for unknown order", { internalOrderId, sessionId, paymentId: payment.payment_id });
     return NextResponse.json({ ok: true, ignored: true });
   }
 
   const paid = await markPaid({
     orderId: order.orderId,
-    providerPaymentId: paymentId,
-    provider: "razorpay",
+    providerPaymentId: payment.payment_id,
+    provider: "dodo",
   });
+
   if (paid) {
     try {
-      await fulfilOrder(paid);
+      await fulfilOrder(paid.order);
     } catch (error) {
       console.error("Webhook pack generation failed", error);
+    }
+
+    if (paid.justPaid) {
+      const product = getProduct(paid.order.product);
+      void sendReceipt({
+        to: paid.order.email,
+        orderId: paid.order.orderId,
+        productName: product.name,
+        amount: formatPrice(paid.order.amount),
+        downloadUrl: absoluteUrl(`/order/${paid.order.downloadToken}`),
+      });
     }
   }
 

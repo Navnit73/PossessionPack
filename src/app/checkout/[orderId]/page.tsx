@@ -6,8 +6,8 @@ import { getProduct, formatPrice } from "@/lib/products";
 import { formatDate } from "@/lib/utils";
 import { formatMoney, type Section8Case, type Section8Result } from "@/lib/legal/section8";
 import type { RentIncreaseCase, RentIncreaseResult } from "@/lib/legal/rent-increase";
-import { RazorpayCheckout } from "@/components/razorpay-checkout";
-import { mockPayments, publicRazorpayKey, razorpayConfigured } from "@/lib/payments/razorpay";
+import { DodoCheckout } from "@/components/dodo-checkout";
+import { dodoConfigured, mockPayments } from "@/lib/payments/dodo";
 import { Alert, Card, Pill } from "@/components/ui";
 import { IconCheck, IconLock, IconShield } from "@/components/icons";
 
@@ -20,12 +20,18 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ t?: string }>;
+  searchParams: Promise<{
+    t?: string;
+    returned?: string;
+    cancelled?: string;
+    payment_id?: string;
+    status?: string;
+  }>;
 };
 
 export default async function CheckoutPage({ params, searchParams }: PageProps) {
   const { orderId } = await params;
-  const { t } = await searchParams;
+  const { t, returned, cancelled, payment_id, status } = await searchParams;
   if (!t) notFound();
 
   const order = await getOrderByAccessToken(orderId, t);
@@ -34,7 +40,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
 
   const product = getProduct(order.product);
   const mock = mockPayments();
-  const paymentsConfigured = mock || razorpayConfigured();
+  const paymentsConfigured = mock || dodoConfigured(order.product);
   const isSection8 = order.product === "section8";
   const section8 = isSection8 ? (order.caseData as Section8Case) : null;
   const section8Result = isSection8 ? (order.calculation as Section8Result) : null;
@@ -137,17 +143,17 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
             </Alert>
           ) : null}
           <div className="mt-5">
-            <RazorpayCheckout
+            <DodoCheckout
               orderId={order.orderId}
               accessToken={order.accessToken}
               amount={order.amount}
               currency={order.currency}
-              productName={product.name}
-              description={product.checkoutDescription}
-              email={order.email}
-              keyId={publicRazorpayKey()}
               mock={mock}
               disabled={!paymentsConfigured}
+              returned={returned === "1" || Boolean(payment_id)}
+              cancelled={cancelled === "1"}
+              returnPaymentId={payment_id}
+              returnStatus={status}
             />
           </div>
           <div className="mt-5 flex items-start gap-2 rounded-xl bg-paper p-3 text-[11px] leading-relaxed text-muted">

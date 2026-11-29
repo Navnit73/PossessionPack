@@ -50,7 +50,7 @@ export async function createOrder(params: CreateOrderParams): Promise<OrderRecor
     status: "pending",
     caseData: params.caseData,
     calculation: params.calculation,
-    provider: process.env.PAYMENTS_MODE === "razorpay" ? "razorpay" : "mock",
+    provider: process.env.PAYMENTS_MODE === "dodo" ? "dodo" : "mock",
     documentsStatus: "pending",
     documents: [],
     downloadExpiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
@@ -125,14 +125,11 @@ export async function setProviderOrderId(orderId: string, providerOrderId: strin
 export async function markPaid(input: {
   orderId: string;
   providerPaymentId: string;
-  provider: "razorpay" | "mock";
-}): Promise<OrderRecord | null> {
+  provider: "dodo" | "mock";
+}): Promise<{ order: OrderRecord; justPaid: boolean } | null> {
   const now = new Date();
   if (usingMongo()) {
     await connectDB();
-    const existing = await Order.findOne({ orderId: input.orderId }).lean().exec();
-    if (!existing) return null;
-    if (existing.status === "paid") return existing as unknown as OrderRecord;
     const updated = await Order.findOneAndUpdate(
       { orderId: input.orderId, status: { $ne: "paid" } },
       {
@@ -147,7 +144,12 @@ export async function markPaid(input: {
     )
       .lean()
       .exec();
-    return (updated ?? existing) as unknown as OrderRecord;
+    if (updated) {
+      return { order: updated as unknown as OrderRecord, justPaid: true };
+    }
+    const existing = await Order.findOne({ orderId: input.orderId }).lean().exec();
+    if (!existing) return null;
+    return { order: existing as unknown as OrderRecord, justPaid: false };
   }
 
   const order = memory().orders.get(input.orderId);
@@ -158,8 +160,9 @@ export async function markPaid(input: {
     order.providerPaymentId = input.providerPaymentId;
     order.provider = input.provider;
     order.updatedAt = now;
+    return { order, justPaid: true };
   }
-  return order;
+  return { order, justPaid: false };
 }
 
 export async function saveDocuments(orderId: string, documents: StoredDocument[]): Promise<void> {

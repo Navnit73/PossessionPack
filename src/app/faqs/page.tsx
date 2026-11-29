@@ -130,7 +130,7 @@ const groups = [
       {
         question: "Do you store my card details?",
         answer:
-          "No. Card payments are processed by Razorpay. We receive a payment identifier and a signature, not your card number.",
+          "No. Card payments are processed by Dodo Payments. We receive a payment identifier and verified webhook confirmation, not your card number.",
       },
       {
         question: "Do I need an account?",
@@ -150,7 +150,7 @@ const groups = [
       {
         question: "Where is my data stored?",
         answer:
-          "Order and case data are stored in MongoDB Atlas. Payments are processed by Razorpay. See the privacy and security pages for retention and subprocessors.",
+          "Order and case data are stored in MongoDB Atlas. Payments are processed by Dodo Payments. See the privacy and security pages for retention and subprocessors.",
       },
       {
         question: "Do you use my case data for marketing?",

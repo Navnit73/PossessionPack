@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { mockPaymentSchema } from "@/lib/validation";
 import { getOrderByAccessToken, markPaid } from "@/lib/store";
-import { mockPayments } from "@/lib/payments/razorpay";
+import { mockPayments } from "@/lib/payments/dodo";
 import { fulfilOrder } from "@/lib/fulfilment";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -38,11 +38,11 @@ export async function POST(request: Request) {
   if (!paid) return NextResponse.json({ error: "Order not found." }, { status: 404 });
 
   try {
-    await fulfilOrder(paid);
+    await fulfilOrder(paid.order);
   } catch (error) {
     console.error("Mock pack generation failed", error);
-    return NextResponse.json({ downloadToken: paid.downloadToken, documentsStatus: "failed" });
+    return NextResponse.json({ downloadToken: paid.order.downloadToken, documentsStatus: "failed" });
   }
 
-  return NextResponse.json({ downloadToken: paid.downloadToken, documentsStatus: "ready" });
+  return NextResponse.json({ downloadToken: paid.order.downloadToken, documentsStatus: "ready" });
 }

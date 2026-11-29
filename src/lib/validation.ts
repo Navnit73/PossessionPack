@@ -84,9 +84,7 @@ export const createOrderSchema = z.object({
 export const verifyPaymentSchema = z.object({
   orderId: z.string().min(4).max(40),
   accessToken: z.string().min(16).max(120),
-  razorpay_order_id: z.string().min(4).max(120),
-  razorpay_payment_id: z.string().min(4).max(120),
-  razorpay_signature: z.string().min(20).max(200),
+  paymentId: z.string().min(4).max(120).optional(),
 });
 
 export const mockPaymentSchema = z.object({

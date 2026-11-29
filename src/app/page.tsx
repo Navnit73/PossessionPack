@@ -94,7 +94,7 @@ export default function HomePage() {
                   <IconClock className="h-4 w-4 text-forest" /> 2-minute check
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <IconLock className="h-4 w-4 text-forest" /> Secure Razorpay checkout
+                  <IconLock className="h-4 w-4 text-forest" /> Secure Dodo Payments checkout
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <IconDownload className="h-4 w-4 text-forest" /> Instant PDF download
@@ -281,7 +281,7 @@ export default function HomePage() {
             <PriceCard product={products.rentIncrease} />
           </div>
           <p className="mt-5 text-center text-xs text-muted">
-            Secure checkout via Razorpay · Instant download · 30-day re-download · England only
+            Secure checkout via Dodo Payments · Instant download · 30-day re-download · England only
           </p>
         </div>
       </section>

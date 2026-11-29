@@ -1,6 +1,6 @@
 # PossessionPack
 
-England-only Section 8 and Form 4A preparation packs for landlords. Next.js 16, React 19, MongoDB, Razorpay, `pdf-lib` PDF generation.
+England-only Section 8 and Form 4A preparation packs for landlords. Next.js 16, React 19, MongoDB, Dodo Payments, `pdf-lib` PDF generation.
 
 The product is a **document preparation service**, not a law firm. It checks the answers, calculates dates, prepares a field-by-field completion sheet for the prescribed form, and generates a certificate of service and evidence pack. It does not replace Form 3A or Form 4A and does not provide legal advice.
 
@@ -23,7 +23,7 @@ The product is a **document preparation service**, not a law firm. It checks the
 ## Trust and conversion pages
 
 - `/sample-pack` — the full Section 8 pack for a generic case, watermarked, no email required. Regenerate with `pnpm sample:pdf` after any rules or PDF change.
-- `/cookies` — essential storage and Razorpay third-party cookies.
+- `/cookies` — essential storage and Dodo Payments third-party cookies.
 - `/security` — data minimisation, access, retention and subprocessors.
 - `/legal-updates` — dated rules and form review log.
 - `/faqs` — consolidated product, Section 8, Form 4A, payment and legal FAQs.
@@ -35,7 +35,7 @@ The product is a **document preparation service**, not a law firm. It checks the
 - Free 12-point Section 8 validity checker (no signup).
 - Guided Section 8 wizard (tenancy, grounds, compliance, service) with live readiness score.
 - Guided Form 4A rent-increase wizard with live date calculation.
-- Razorpay checkout (GBP), signature verification, webhook and a mock mode for local testing.
+- Dodo Payments hosted checkout (GBP), server-side payment verification, Standard Webhooks handler and a mock mode for local testing.
 - PDF pack generation with `pdf-lib`, zipped with `jszip`.
 - Secure 30-day download tokens; order lookup; admin dashboard.
 - MongoDB persistence with an in-memory fallback for local development.
@@ -67,13 +67,14 @@ The in-memory store resets when the dev server restarts.
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | Yes | Canonical URL, sitemap, OG. No trailing slash. |
 | `MONGODB_URI` | Production | MongoDB Atlas connection string. If absent, in-memory store. |
-| `PAYMENTS_MODE` | Yes | `mock` or `razorpay`. |
+| `PAYMENTS_MODE` | Yes | `mock` or `dodo`. |
 | `ALLOW_MOCK_PAYMENTS` | Local only | Must be `true` for the mock payment button. Never set in production. |
-| `RAZORPAY_KEY_ID` | Razorpay | Server key. |
-| `RAZORPAY_KEY_SECRET` | Razorpay | Server secret. |
-| `NEXT_PUBLIC_RAZORPAY_KEY_ID` | Razorpay | Public key for checkout. |
-| `RAZORPAY_WEBHOOK_SECRET` | Razorpay | Webhook signature verification. |
-| `RAZORPAY_CURRENCY` | No | Default `GBP`. |
+| `DODO_PAYMENTS_ENVIRONMENT` | Dodo | `test_mode` (sandbox) or `live_mode` (production). |
+| `DODO_PAYMENTS_API_KEY` | Dodo | Server API key from the Dodo Payments dashboard. |
+| `DODO_PAYMENTS_WEBHOOK_KEY` | Dodo | Standard Webhooks signing secret (`whsec_...`). |
+| `DODO_PRODUCT_SECTION8` | Dodo | One-time Product ID for the Section 8 Pack (`pdt_...`). |
+| `DODO_PRODUCT_RENT_INCREASE` | Dodo | One-time Product ID for the Form 4A Rent Increase Pack (`pdt_...`). |
+| `DODO_PAYMENTS_CURRENCY` | No | Default `GBP`. |
 | `RESEND_API_KEY` | No | Transactional receipts and checklist email. |
 | `EMAIL_FROM` | No | Verified Resend sender. |
 | `ADMIN_TOKEN` | No | Enables `/admin?token=...`. |
@@ -82,25 +83,21 @@ The in-memory store resets when the dev server restarts.
 | `NEXT_PUBLIC_COMPANY_ADDRESS` | Recommended | Postal address shown in the footer and contact page. |
 | `NEXT_PUBLIC_COMPANY_NUMBER` | No | Company number, if applicable. |
 
-## Razorpay and GBP
+## Dodo Payments and GBP
 
-The app creates Razorpay orders in `GBP` by default. Razorpay merchant accounts must be enabled for the currency and for international cards. If your account cannot process GBP:
+The app creates Dodo Payments hosted checkout sessions (`client.checkoutSessions.create`) in `GBP` by default. Create two one-time products in your Dodo Payments dashboard (Section 8 Notice Pack at £39 and Rent Increase Pack at £29) and set `DODO_PRODUCT_SECTION8` and `DODO_PRODUCT_RENT_INCREASE` to their `pdt_...` IDs.
 
-1. Confirm with Razorpay that the account is enabled for GBP, or
-2. Change `RAZORPAY_CURRENCY` and the product prices in `src/lib/products.ts`, or
-3. Use a UK payment provider adapter instead. The payment boundary is isolated in `src/lib/payments/razorpay.ts` and the routes under `src/app/api/payments/`.
-
-**Never** trust an amount sent by the browser. The server reads the price from `src/lib/products.ts` and the order record.
+**Never** trust a status or amount sent by the browser. Both the return verifier (`/api/payments/verify`) and webhook handler (`/api/payments/webhook`) verify payment state directly with Dodo Payments before unlocking downloads.
 
 ### Webhook
 
-Add the webhook URL in Razorpay:
+Add the webhook URL in Dodo Payments:
 
 ```
-https://your-domain.com/api/payments/webhook
+https://possessionpac.uk/api/payments/webhook
 ```
 
-Subscribe to `payment.captured` and `order.paid`. Set `RAZORPAY_WEBHOOK_SECRET` to the secret shown in Razorpay. The handler verifies the raw body signature, marks the order paid and generates the pack idempotently.
+Subscribe to `payment.succeeded` (and optionally `payment.failed`). Set `DODO_PAYMENTS_WEBHOOK_KEY` to the Standard Webhooks signing secret (`whsec_...`) from the Dodo Payments dashboard. The handler verifies the raw body signature (`webhook-id`, `webhook-signature`, `webhook-timestamp`), marks the order paid and generates the pack idempotently.
 
 ## MongoDB
 
@@ -115,9 +112,10 @@ Indexes are created by the schema: `orderId`, `accessToken`, `downloadToken`, `p
 ```
 Wizard → POST /api/orders (validates, calculates, stores pending)
        → /checkout/[orderId]?t=accessToken
-       → POST /api/payments/razorpay (creates Razorpay order)
-       → Razorpay Checkout (hosted)
-       → POST /api/payments/verify (HMAC signature)
+       → POST /api/payments/dodo (creates Dodo checkout session)
+       → Dodo Payments Hosted Checkout
+       → return to /checkout/[orderId]?t=accessToken&returned=1&payment_id=...
+       → POST /api/payments/verify (Dodo API check) + POST /api/payments/webhook (Standard Webhooks)
        → mark paid → generate PDFs/ZIP → save documents
        → /order/[downloadToken]
 ```
@@ -183,8 +181,8 @@ The tests cover every ground's notice period and mandatory/discretionary type, t
 2. Import the repo into Vercel.
 3. Add the environment variables.
 4. Set `NEXT_PUBLIC_SITE_URL` to the production domain.
-5. Set `PAYMENTS_MODE=razorpay` and the Razorpay keys.
-6. Add the Razorpay webhook.
+5. Set `PAYMENTS_MODE=dodo`, `DODO_PAYMENTS_ENVIRONMENT=live_mode`, and your Dodo Payments API key, webhook key, and product IDs.
+6. Add the Dodo Payments webhook.
 7. Deploy. The app uses the Node.js runtime for API routes because of MongoDB, `pdf-lib` and `jszip`.
 
 ### Serverless caveats
@@ -215,7 +213,7 @@ src/
   lib/
     legal/             grounds, Section 8 rules, Form 4A rules
     pdf/               PDF builder and pack builders
-    payments/          Razorpay client and signature verification
+    payments/          Dodo Payments client and Standard Webhooks verification
     models.ts          Mongoose models
     store.ts           Mongo/in-memory data layer
     validation.ts      Zod schemas
@@ -233,7 +231,7 @@ tests/                 Vitest rules tests
 - [ ] ICO registration/fee and final retention schedule.
 - [ ] Consumer Contracts Regulations wording at checkout (immediate download waiver).
 - [ ] Company details, trading address and VAT position on the legal pages.
-- [ ] Razorpay GBP/international eligibility confirmed.
+- [ ] Dodo Payments live products, webhook and payout account verified.
 - [ ] Refund and chargeback process.
 - [ ] Penetration/security review of the download tokens and admin route.
 

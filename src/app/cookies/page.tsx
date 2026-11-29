@@ -37,7 +37,7 @@ export default function CookiesPage() {
             {[
               ["pp-section8-draft-v1", "Browser sessionStorage", "Keeps your Section 8 wizard answers while you move between steps", "Until the tab is closed"],
               ["pp-rent-increase-draft-v1", "Browser sessionStorage", "Keeps your Form 4A wizard answers while you move between steps", "Until the tab is closed"],
-              ["Razorpay checkout", "Third-party cookies / storage set by Razorpay", "Fraud prevention and payment processing when the checkout opens", "Set and controlled by Razorpay"],
+              ["Dodo Payments checkout", "Third-party cookies / storage set by Dodo Payments", "Fraud prevention and payment processing during hosted checkout", "Set and controlled by Dodo Payments"],
             ].map(([name, type, purpose, duration]) => (
               <tr key={name} className="border-t border-line align-top">
                 <td className="px-4 py-3 font-semibold text-ink">{name}</td>
@@ -57,12 +57,12 @@ export default function CookiesPage() {
         an order.
       </p>
 
-      <h2>Razorpay</h2>
+      <h2>Dodo Payments</h2>
       <p>
-        When you open the payment window, Razorpay may set cookies or similar storage to process the payment and prevent
-        fraud. Those are controlled by Razorpay, not by us. Read{" "}
-        <a href="https://razorpay.com/privacy/" target="_blank" rel="noopener noreferrer">
-          Razorpay&apos;s privacy policy
+        When you proceed to the hosted checkout, Dodo Payments may set cookies or similar storage to process the payment
+        and prevent fraud. Those are controlled by Dodo Payments, not by us. Read{" "}
+        <a href="https://dodopayments.com/privacy-policy" target="_blank" rel="noopener noreferrer">
+          Dodo Payments&apos; privacy policy
         </a>{" "}
         for details.
       </p>
@@ -70,7 +70,7 @@ export default function CookiesPage() {
       <h2>How to control storage</h2>
       <p>
         You can clear cookies and site data in your browser settings, use a private window, or block third-party
-        cookies. Blocking the Razorpay storage may stop card payments from working.
+        cookies. Blocking Dodo Payments storage may stop card payments from working.
       </p>
 
       <h2>Changes</h2>
