@@ -18,9 +18,16 @@ export default function ContactPage() {
       path="/contact"
     >
       <h2>Email</h2>
-      <p>
-        <a href={`mailto:${site.email}`}>{site.email}</a>
-      </p>
+      <ul>
+        <li>
+          <strong>Order &amp; product support:</strong>{" "}
+          <a href={`mailto:${site.email}`}>{site.email}</a>
+        </li>
+        <li>
+          <strong>General enquiries:</strong>{" "}
+          <a href={`mailto:${site.helloEmail}`}>{site.helloEmail}</a>
+        </li>
+      </ul>
       <p>We aim to reply within two working days. Include your order reference (it starts with LP-) if you have one.</p>
       <p>
         For a faster answer, check the <a href="/faqs">FAQs</a> or use the <a href="/order/lookup">order lookup</a>.

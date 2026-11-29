@@ -64,11 +64,19 @@ export function SiteFooter() {
               calculations, completion sheets and proof of service. Not a law firm.
             </p>
             <div className="mt-6 space-y-2 text-sm text-white/75">
-              <p className="flex items-center gap-2">
-                <IconMail className="h-4 w-4 text-lime" />
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <IconMail className="h-4 w-4 shrink-0 text-lime" />
                 <a href={`mailto:${site.email}`} className="underline-offset-4 hover:underline">
                   {site.email}
                 </a>
+                {site.helloEmail && site.helloEmail !== site.email ? (
+                  <>
+                    <span className="text-white/35">·</span>
+                    <a href={`mailto:${site.helloEmail}`} className="underline-offset-4 hover:underline">
+                      {site.helloEmail}
+                    </a>
+                  </>
+                ) : null}
               </p>
               <p className="flex items-center gap-2">
                 <IconMapPin className="h-4 w-4 text-lime" />

@@ -18,7 +18,7 @@ async function send(payload: Record<string, unknown>): Promise<boolean> {
   }
 }
 
-const from = () => process.env.EMAIL_FROM || `PossessionPack <${site.email}>`;
+const from = () => process.env.EMAIL_FROM || `PossessionPack <${site.helloEmail}>`;
 
 export async function sendReceipt(receipt: {
   to: string;
@@ -29,6 +29,7 @@ export async function sendReceipt(receipt: {
 }): Promise<boolean> {
   return send({
     from: from(),
+    reply_to: site.email,
     to: [receipt.to],
     subject: `Your ${receipt.productName} — ${receipt.orderId}`,
     html: `
@@ -48,6 +49,7 @@ export async function sendReceipt(receipt: {
 export async function sendChecklist(email: string, url: string): Promise<boolean> {
   return send({
     from: from(),
+    reply_to: site.email,
     to: [email],
     subject: "Your Section 8 validity checklist",
     html: `
