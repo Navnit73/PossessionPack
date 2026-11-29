@@ -255,6 +255,43 @@ a {
   min-height: 46px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+.select-wrap {
+  position: relative;
+  width: 100%;
+}
+.select {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 42px;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.select-chevron {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+  transition: color 0.15s ease;
+}
+.select:not(:disabled):hover + .select-chevron,
+.select:focus + .select-chevron {
+  color: var(--forest);
+}
+.select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.select:disabled + .select-chevron {
+  opacity: 0.5;
+}
 .input:focus,
 .select:focus,
 .textarea:focus {
@@ -287,6 +324,35 @@ a {
   margin-top: 2px;
   accent-color: var(--forest);
   flex: none;
+}
+
+.wizard-compact .label {
+  margin-bottom: 4px;
+}
+.wizard-compact .hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.wizard-compact .input,
+.wizard-compact .select {
+  padding: 9px 13px;
+  min-height: 42px;
+}
+.wizard-compact .select {
+  padding-right: 40px;
+}
+.wizard-compact .select-chevron {
+  right: 13px;
+}
+.wizard-compact .textarea {
+  padding: 10px 13px;
+  min-height: 86px;
+}
+.wizard-compact .checkbox-row {
+  padding: 10px 12px;
+  gap: 10px;
+  border-radius: 14px;
 }
 
 .prose-pack {

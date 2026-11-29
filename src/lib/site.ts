@@ -4,8 +4,8 @@ export const site = {
   tagline: "Section 8 and Form 4A packs for England landlords",
   description:
     "Prepare a court-ready Section 8 or Form 4A pack in minutes. Validity checks, notice-period calculations, completion sheets and proof of service. England only.",
-  url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
-  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "hello@possessionpack.co.uk",
+  url: (process.env.NEXT_PUBLIC_SITE_URL || "https://possessionpac.uk").replace(/\/+$/, ""),
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@possessionpac.uk",
   address: process.env.NEXT_PUBLIC_COMPANY_ADDRESS ?? "",
   companyNumber: process.env.NEXT_PUBLIC_COMPANY_NUMBER ?? "",
   locale: "en_GB",

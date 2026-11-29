@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { IconChevronDown } from "@/components/icons";
 
-export function Breadcrumbs({ items }: { items: Array<{ label: string; href?: string }> }) {
+export function Breadcrumbs({
+  items,
+  className = "mb-6",
+}: {
+  items: Array<{ label: string; href?: string }>;
+  className?: string;
+}) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-6">
+    <nav aria-label="Breadcrumb" className={className}>
       <ol className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted">
         <li>
           <Link href="/" className="hover:text-forest">

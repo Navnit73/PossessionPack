@@ -170,36 +170,73 @@ export function Section8Wizard() {
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
-      <Card className="p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-4">
-          <div>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_290px] xl:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
+      <Card className="wizard-compact min-w-0 p-4 sm:p-6">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-forest">Section 8 pack</p>
-            <h2 className="display mt-1 text-3xl text-ink">Build your pack</h2>
+            <h2 className="display mt-0.5 text-2xl text-ink sm:text-[28px]">Build your pack</h2>
           </div>
           <Pill tone="dark">£39</Pill>
         </div>
 
-        <div className="mt-5 flex items-center gap-1.5">
-          {steps.map((label, index) => (
-            <div key={label} className="flex flex-1 items-center gap-1.5">
-              <div
+        <div className="mt-4 flex items-center gap-1.5 sm:gap-2">
+          {steps.map((label, index) => {
+            const isCompleted = index < step;
+            const isCurrent = index === step;
+            const badge = (
+              <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
                   index <= step ? "bg-forest text-white" : "bg-paper-deep text-muted"
                 }`}
               >
-                {index < step ? <IconCheck className="h-3.5 w-3.5" /> : index + 1}
+                {isCompleted ? <IconCheck className="h-3.5 w-3.5" /> : index + 1}
+              </span>
+            );
+            return (
+              <div
+                key={label}
+                className={`flex items-center gap-1.5 sm:gap-2 ${index < steps.length - 1 ? "flex-1" : "shrink-0"}`}
+              >
+                {isCompleted ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep(index);
+                      setErrors({});
+                    }}
+                    className="flex items-center gap-1.5 rounded-full text-left transition hover:opacity-85"
+                  >
+                    {badge}
+                    <span className="hidden whitespace-nowrap text-xs font-bold text-muted sm:block">{label}</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    {badge}
+                    <span
+                      className={`hidden whitespace-nowrap text-xs font-bold sm:block ${
+                        isCurrent ? "text-forest" : "text-muted"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </div>
+                )}
+                {index < steps.length - 1 ? (
+                  <div className={`h-0.5 flex-1 ${isCompleted ? "bg-forest" : "bg-line"}`} />
+                ) : null}
               </div>
-              <span className={`hidden text-[11px] font-bold sm:block ${index === step ? "text-forest" : "text-muted"}`}>{label}</span>
-              {index < steps.length - 1 ? <div className={`h-0.5 flex-1 ${index < step ? "bg-forest" : "bg-line"}`} /> : null}
-            </div>
-          ))}
+            );
+          })}
         </div>
+        <p className="mt-2 text-xs font-bold text-forest sm:hidden">
+          Step {step + 1} of {steps.length} · {steps[step]}
+        </p>
 
-        <div className="mt-6 space-y-5">
+        <div className="mt-4 space-y-3.5 sm:mt-5">
           {step === 0 ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field label="Your name (landlord or agent)" error={errors.landlordName} htmlFor="landlordName">
                   <Input
                     id="landlordName"
@@ -219,7 +256,7 @@ export function Section8Wizard() {
                   />
                 </Field>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-2 md:grid-cols-[0.9fr_1.35fr_0.75fr]">
                 <Field label="Phone (optional)" hint="Form 3A question 5.6." htmlFor="landlordPhone">
                   <Input
                     id="landlordPhone"
@@ -243,7 +280,12 @@ export function Section8Wizard() {
                     autoComplete="email"
                   />
                 </Field>
-                <Field label="You are signing as" hint="Form 3A question 5.2." htmlFor="signatoryCapacity">
+                <Field
+                  label="You are signing as"
+                  hint="Form 3A question 5.2."
+                  htmlFor="signatoryCapacity"
+                  className="sm:col-span-2 md:col-span-1"
+                >
                   <Select
                     id="signatoryCapacity"
                     value={c.signatoryCapacity}
@@ -254,7 +296,7 @@ export function Section8Wizard() {
                   </Select>
                 </Field>
               </div>
-              <div className="grid gap-4 sm:grid-cols-[1.6fr_0.8fr]">
+              <div className="grid gap-3.5 sm:grid-cols-[1.65fr_0.75fr]">
                 <Field label="Property address" error={errors.propertyAddress} htmlFor="propertyAddress">
                   <Input
                     id="propertyAddress"
@@ -276,34 +318,37 @@ export function Section8Wizard() {
               </div>
 
               <div>
-                <div className="flex items-center justify-between">
-                  <p className="label mb-0">Tenant(s) named on the tenancy</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-bold text-ink">Tenant(s) named on the tenancy</p>
                   <button
                     type="button"
-                    className="text-xs font-extrabold text-forest underline underline-offset-4"
+                    className="shrink-0 text-xs font-extrabold text-forest underline underline-offset-4"
                     onClick={() => update("tenantNames", [...c.tenantNames, ""])}
                   >
                     + Add tenant
                   </button>
                 </div>
-                <div className="mt-2 space-y-2">
+                <div className={`mt-1.5 grid gap-2 ${c.tenantNames.length > 1 ? "sm:grid-cols-2" : ""}`}>
                   {c.tenantNames.map((name, index) => (
-                    <div key={index} className="flex gap-2">
-                      <Input
-                        value={name}
-                        onChange={(e) => {
-                          const next = [...c.tenantNames];
-                          next[index] = e.target.value;
-                          update("tenantNames", next);
-                        }}
-                        placeholder={index === 0 ? "e.g. Sam Taylor" : "e.g. Jordan Taylor"}
-                        aria-label={`Tenant ${index + 1} name`}
-                      />
+                    <div key={index} className="flex min-w-0 items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <Input
+                          value={name}
+                          onChange={(e) => {
+                            const next = [...c.tenantNames];
+                            next[index] = e.target.value;
+                            update("tenantNames", next);
+                          }}
+                          placeholder={index === 0 ? "e.g. Sam Taylor" : "e.g. Jordan Taylor"}
+                          aria-label={`Tenant ${index + 1} name`}
+                        />
+                      </div>
                       {c.tenantNames.length > 1 ? (
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="shrink-0"
                           onClick={() => update("tenantNames", c.tenantNames.filter((_, i) => i !== index))}
                           aria-label={`Remove tenant ${index + 1}`}
                         >
@@ -316,7 +361,7 @@ export function Section8Wizard() {
                 {errors.tenantNames ? <p className="mt-1.5 text-xs font-semibold text-danger">{errors.tenantNames}</p> : null}
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-3.5 sm:grid-cols-3">
                 <Field label="Tenancy start date" error={errors.tenancyStartDate} htmlFor="tenancyStartDate">
                   <Input
                     id="tenancyStartDate"
@@ -349,7 +394,7 @@ export function Section8Wizard() {
                 </Field>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <CheckboxRow
                   label="The property is in England"
                   hint="This product is England only."
@@ -375,69 +420,74 @@ export function Section8Wizard() {
                 outcome you want. The pack flags eligibility and the longest notice period.
               </p>
               {errors.grounds ? <p className="text-xs font-semibold text-danger">{errors.grounds}</p> : null}
-              <div className="grid gap-2.5">
+              <div className="grid gap-2.5 md:grid-cols-2">
                 {commonGrounds.map((ground) => {
                   const selected = selectedIds.includes(ground.id);
+                  const isArrears = ["8", "10", "11"].includes(ground.id);
                   return (
                     <div
                       key={ground.id}
-                      className={`rounded-2xl p-4 transition ${
-                        selected ? "bg-[#e5f0df]" : "bg-surface hover:bg-paper-deep"
+                      className={`rounded-2xl border p-3.5 transition ${
+                        selected
+                          ? "border-forest/35 bg-[#e5f0df] md:col-span-2"
+                          : "border-line bg-paper/45 hover:bg-paper-deep"
                       }`}
                     >
-                      <label className="flex cursor-pointer items-start gap-3">
+                      <label className="flex cursor-pointer items-start gap-2.5">
                         <input
                           type="checkbox"
                           checked={selected}
                           onChange={() => toggleGround(ground.id)}
-                          className="mt-1 h-5 w-5 accent-[#143d2e]"
+                          className="mt-0.5 h-5 w-5 shrink-0 accent-[#143d2e]"
                         />
-                        <span className="flex-1">
-                          <span className="flex flex-wrap items-center gap-2">
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-1.5">
                             <span className="text-sm font-extrabold text-ink">{ground.name}</span>
                             <Pill tone={ground.type === "mandatory" ? "green" : "amber"}>{ground.type}</Pill>
                             <Pill>{ground.notice.label}</Pill>
                           </span>
-                          <span className="mt-1 block text-sm leading-relaxed text-muted">{ground.plain}</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted sm:text-[13px]">{ground.plain}</span>
                         </span>
                       </label>
                       {selected ? (
                         <div className="mt-3 space-y-3 border-t border-line pt-3">
-                          <Field
-                            label="Facts supporting this ground"
-                            error={errors[`ground-${ground.id}`]}
-                            hint="Specific dates, amounts, incidents and evidence. This goes into the particulars."
-                            htmlFor={`ground-${ground.id}`}
-                          >
-                            <Textarea
-                              id={`ground-${ground.id}`}
-                              value={c.grounds.find((item) => item.id === ground.id)?.particulars ?? ""}
-                              onChange={(e) => updateGround(ground.id, { particulars: e.target.value })}
-                              placeholder={ground.prompts[0]}
-                            />
-                          </Field>
-                          {["8", "10", "11"].includes(ground.id) ? (
+                          <div className={isArrears ? "grid gap-3 xl:grid-cols-[1.6fr_0.9fr] xl:items-start" : ""}>
                             <Field
-                              label="Arrears at the date of service (£)"
-                              hint={
-                                ground.id === "8"
-                                  ? `Ground 8 threshold: ${formatMoney(result.arrears?.required ?? 0)}. Leave out Universal Credit housing payments the tenant has not yet received.`
-                                  : "The total rent lawfully due and unpaid on the date you serve."
-                              }
-                              htmlFor={`ground-${ground.id}-arrears`}
+                              label="Facts supporting this ground"
+                              error={errors[`ground-${ground.id}`]}
+                              hint="Specific dates, amounts, incidents and evidence. This goes into the particulars."
+                              htmlFor={`ground-${ground.id}`}
                             >
-                              <Input
-                                id={`ground-${ground.id}-arrears`}
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                value={c.grounds.find((item) => item.id === ground.id)?.arrearsAmount ?? ""}
-                                onChange={(e) => updateGround(ground.id, { arrearsAmount: Number(e.target.value) })}
+                              <Textarea
+                                id={`ground-${ground.id}`}
+                                value={c.grounds.find((item) => item.id === ground.id)?.particulars ?? ""}
+                                onChange={(e) => updateGround(ground.id, { particulars: e.target.value })}
+                                placeholder={ground.prompts[0]}
                               />
                             </Field>
-                          ) : null}
+                            {isArrears ? (
+                              <Field
+                                label="Arrears at the date of service (£)"
+                                hint={
+                                  ground.id === "8"
+                                    ? `Ground 8 threshold: ${formatMoney(result.arrears?.required ?? 0)}. Leave out Universal Credit housing payments the tenant has not yet received.`
+                                    : "The total rent lawfully due and unpaid on the date you serve."
+                                }
+                                htmlFor={`ground-${ground.id}-arrears`}
+                              >
+                                <Input
+                                  id={`ground-${ground.id}-arrears`}
+                                  type="number"
+                                  min={0}
+                                  step="0.01"
+                                  value={c.grounds.find((item) => item.id === ground.id)?.arrearsAmount ?? ""}
+                                  onChange={(e) => updateGround(ground.id, { arrearsAmount: Number(e.target.value) })}
+                                />
+                              </Field>
+                            ) : null}
+                          </div>
                           {ground.id === "4A" ? (
-                            <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="grid gap-2.5 sm:grid-cols-2">
                               <CheckboxRow
                                 label="HMO let only to full-time students"
                                 checked={c.studentHmo}
@@ -470,13 +520,13 @@ export function Section8Wizard() {
                   );
                 })}
               </div>
-              <details className="rounded-2xl bg-surface p-4">
+              <details className="rounded-2xl border border-line bg-paper/45 p-3.5">
                 <summary className="text-sm font-bold text-ink">Other grounds (advanced)</summary>
                 <p className="mt-2 text-xs leading-relaxed text-muted">
                   Grounds 2, 4A, 6, 6B, 7, 7A, 9, 13, 15 and 17 are less common and fact-specific. Take advice before
                   using them. Social-landlord, agricultural, employment and supported-housing grounds are not covered.
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2.5 flex flex-wrap gap-2">
                   {grounds
                     .filter((ground) => !commonIds.includes(ground.id))
                     .map((ground) => (
@@ -504,7 +554,7 @@ export function Section8Wizard() {
                 Answer honestly. If something is missing, the pack will flag it and tell you what to fix. You can still
                 buy the pack, but fix blockers before serving.
               </Alert>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
                 <CheckboxRow label="A deposit was taken" checked={c.depositTaken} onChange={(e) => update("depositTaken", e.target.checked)} />
                 <CheckboxRow label="Deposit protected in a scheme" checked={c.depositProtected} onChange={(e) => update("depositProtected", e.target.checked)} />
                 <CheckboxRow label="Prescribed information given" checked={c.prescribedInfoGiven} onChange={(e) => update("prescribedInfoGiven", e.target.checked)} />
@@ -516,6 +566,7 @@ export function Section8Wizard() {
                 <CheckboxRow label="Information Sheet 2026 given" checked={c.informationSheetGiven} onChange={(e) => update("informationSheetGiven", e.target.checked)} />
                 <CheckboxRow label="Written statement given (new tenancies)" checked={c.writtenStatementGiven} onChange={(e) => update("writtenStatementGiven", e.target.checked)} />
                 <CheckboxRow
+                  className="sm:col-span-2 xl:col-span-2"
                   label="I have been notified the tenant is in a Breathing Space"
                   hint="Debt Respite Scheme. Blocks notices on rent arrears grounds."
                   checked={c.breathingSpace}
@@ -533,7 +584,7 @@ export function Section8Wizard() {
 
           {step === 3 ? (
             <>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field label="Service date" error={errors.serviceDate} htmlFor="serviceDate">
                   <Input
                     id="serviceDate"
@@ -554,24 +605,26 @@ export function Section8Wizard() {
                   </Select>
                 </Field>
               </div>
-              <p className="text-xs leading-relaxed text-muted">
+              <p className="-mt-1 text-xs leading-relaxed text-muted">
                 {c.serviceMethod === "post"
                   ? "Enter the posting date. We count service from two business days later so the date on the form is not too early."
                   : "Enter the date the tenant receives the notice. If your tenancy agreement sets a service method, use that method."}
               </p>
-              {c.serviceMethod === "email" ? (
+              <div className={`grid gap-2.5 ${c.serviceMethod === "email" ? "md:grid-cols-2" : ""}`}>
+                {c.serviceMethod === "email" ? (
+                  <CheckboxRow
+                    label="The written tenancy agreement says email is an agreed method of service"
+                    checked={c.emailServiceAgreed}
+                    onChange={(e) => update("emailServiceAgreed", e.target.checked)}
+                  />
+                ) : null}
                 <CheckboxRow
-                  label="The written tenancy agreement says email is an agreed method of service"
-                  checked={c.emailServiceAgreed}
-                  onChange={(e) => update("emailServiceAgreed", e.target.checked)}
+                  label="There has been a relevant repair complaint or council notice"
+                  hint="This can raise a retaliatory eviction issue."
+                  checked={c.retaliatoryComplaint}
+                  onChange={(e) => update("retaliatoryComplaint", e.target.checked)}
                 />
-              ) : null}
-              <CheckboxRow
-                label="There has been a relevant repair complaint or council notice"
-                hint="This can raise a retaliatory eviction issue."
-                checked={c.retaliatoryComplaint}
-                onChange={(e) => update("retaliatoryComplaint", e.target.checked)}
-              />
+              </div>
               <Field label="Anything else the pack should know?" hint="Optional. Extra context for the case summary." htmlFor="additionalFacts">
                 <Textarea
                   id="additionalFacts"
@@ -581,11 +634,11 @@ export function Section8Wizard() {
                 />
               </Field>
 
-              <div className="rounded-2xl bg-paper-deep p-4">
+              <div className="rounded-2xl bg-paper-deep p-3.5 sm:p-4">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-muted">Review</p>
-                <div className="mt-2 grid gap-2 text-sm text-ink/85 sm:grid-cols-2">
-                  <p><strong>Property:</strong> {c.propertyAddress}, {c.postcode}</p>
-                  <p><strong>Tenant(s):</strong> {c.tenantNames.filter(Boolean).join(", ")}</p>
+                <div className="mt-2 grid gap-x-4 gap-y-1.5 text-sm text-ink/85 sm:grid-cols-2 xl:grid-cols-3">
+                  <p className="break-words"><strong>Property:</strong> {c.propertyAddress}, {c.postcode}</p>
+                  <p className="break-words"><strong>Tenant(s):</strong> {c.tenantNames.filter(Boolean).join(", ")}</p>
                   <p><strong>Ground(s):</strong> {selectedGrounds.map((g) => g.id).join(", ") || "None"}</p>
                   <p><strong>Notice:</strong> {result.noticeLabel}</p>
                   <p><strong>Earliest court:</strong> {formatDate(result.earliestCourtDate)}</p>
@@ -610,83 +663,85 @@ export function Section8Wizard() {
                   autoComplete="email"
                 />
               </Field>
-              <CheckboxRow
-                label="I agree to the terms and to immediate download"
-                hint="This waives the 14-day cancellation right once the download starts. See the refund policy."
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-              />
+              <div className="grid gap-2.5 md:grid-cols-2">
+                <CheckboxRow
+                  label="I agree to the terms and to immediate download"
+                  hint="This waives the 14-day cancellation right once the download starts. See the refund policy."
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />
+                <CheckboxRow
+                  label="Email me occasional landlord updates"
+                  hint="Optional. No spam. Unsubscribe any time."
+                  checked={marketing}
+                  onChange={(e) => setMarketing(e.target.checked)}
+                />
+              </div>
               {errors.consent ? <p className="text-xs font-semibold text-danger">{errors.consent}</p> : null}
-              <CheckboxRow
-                label="Email me occasional landlord updates"
-                hint="Optional. No spam. Unsubscribe any time."
-                checked={marketing}
-                onChange={(e) => setMarketing(e.target.checked)}
-              />
               {submitError ? <Alert tone="danger" title="Could not create the order">{submitError}</Alert> : null}
             </>
           ) : null}
         </div>
 
-        <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-5">
-          <Button variant="outline" onClick={back} disabled={step === 0 || submitting}>
+        <div className="mt-5 flex flex-col-reverse gap-2.5 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <Button variant="outline" className="w-full sm:w-auto" onClick={back} disabled={step === 0 || submitting}>
             Back
           </Button>
           {step < 3 ? (
-            <Button onClick={next}>
+            <Button className="w-full sm:w-auto" onClick={next}>
               Continue
               <IconArrowRight className="h-4 w-4" />
             </Button>
           ) : (
-            <Button onClick={submit} variant="accent" disabled={submitting}>
+            <Button className="w-full sm:w-auto" onClick={submit} variant="accent" disabled={submitting}>
               {submitting ? "Creating order…" : "Continue to secure payment"}
               <IconLock className="h-4 w-4" />
             </Button>
           )}
         </div>
-        <p className="mt-3 text-center text-[11px] text-muted">
+        <p className="mt-2.5 text-center text-[11px] text-muted">
           Your draft stays in this browser until you pay. No card details are collected here.
         </p>
       </Card>
 
-      <aside className="space-y-4 lg:sticky lg:top-28">
-        <Card className="overflow-hidden p-0">
-          <div className="bg-forest p-5 text-white">
+      <aside className="grid min-w-0 gap-3.5 sm:grid-cols-2 lg:sticky lg:top-24 lg:grid-cols-1">
+        <Card className="overflow-hidden p-0 sm:col-span-2 lg:col-span-1">
+          <div className="bg-forest p-4 text-white">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-lime">Live check</p>
             {started ? (
-              <div className="mt-2 flex items-end justify-between">
+              <div className="mt-1.5 flex items-end justify-between gap-2">
                 <p className="display text-3xl">{result.readinessScore}/100</p>
                 <Pill tone={result.blockers.length ? "red" : result.warnings.length ? "amber" : "green"}>
                   {result.blockers.length ? "Fix blockers" : result.warnings.length ? "Check warnings" : "Ready"}
                 </Pill>
               </div>
             ) : (
-              <p className="display mt-2 text-2xl">Start with the tenancy</p>
+              <p className="display mt-1.5 text-2xl">Start with the tenancy</p>
             )}
           </div>
-          <div className="space-y-3 p-5">
+          <div className="space-y-2.5 p-4">
             {started ? (
               <>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
                   <span className="text-muted">Notice period</span>
                   <span className="font-bold text-ink">{result.noticeLabel}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
                   <span className="text-muted">Earliest court</span>
                   <span className="font-bold text-ink">{formatDate(result.earliestCourtDate)}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
                   <span className="text-muted">Blockers</span>
                   <span className="font-bold text-danger">{result.blockers.length}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center justify-between gap-2 text-[13px]">
                   <span className="text-muted">Warnings</span>
                   <span className="font-bold text-[#8a5b00]">{result.warnings.length}</span>
                 </div>
                 <div className="rule" />
               </>
             ) : (
-              <p className="text-sm leading-relaxed text-muted">
+              <p className="text-[13px] leading-relaxed text-muted">
                 Add the tenancy dates, rent and at least one ground. The score, notice period and earliest court date
                 appear here as you type.
               </p>
@@ -697,20 +752,20 @@ export function Section8Wizard() {
           </div>
         </Card>
 
-        <Card className="p-5">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-muted">What's included</p>
-          <ul className="mt-3 space-y-2">
+        <Card className="p-4">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">What&apos;s included</p>
+          <ul className="mt-2.5 space-y-1.5">
             {products.section8.includes.slice(0, 6).map((item) => (
-              <li key={item} className="flex gap-2 text-sm text-ink/85">
-                <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
-                {item}
+              <li key={item} className="flex gap-2 text-[13px] leading-snug text-ink/85">
+                <IconCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-forest" />
+                <span>{item}</span>
               </li>
             ))}
           </ul>
-          <div className="mt-4 flex items-end justify-between border-t border-line pt-4">
+          <div className="mt-3.5 flex items-end justify-between border-t border-line pt-3">
             <div>
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">One-off</p>
-              <p className="display text-3xl text-forest">£39</p>
+              <p className="display text-2xl text-forest">£39</p>
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
               <IconShield className="h-4 w-4 text-forest" /> Secure
@@ -718,13 +773,15 @@ export function Section8Wizard() {
           </div>
         </Card>
 
-        <div className="rounded-2xl bg-surface p-5 text-sm leading-relaxed text-muted">
-          <IconInfo className="mb-2 h-5 w-5 text-forest" />
-          <strong className="text-ink">Not sure?</strong> Run the{" "}
-          <Link href="/section-8-notice/validity" className="font-bold text-forest underline">
-            free checker
-          </Link>{" "}
-          first. It uses the same rules and takes two minutes.
+        <div className="flex items-start gap-2.5 rounded-2xl bg-surface p-4 text-[13px] leading-relaxed text-muted">
+          <IconInfo className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+          <p>
+            <strong className="text-ink">Not sure?</strong> Run the{" "}
+            <Link href="/section-8-notice/validity" className="font-bold text-forest underline">
+              free checker
+            </Link>{" "}
+            first. It uses the same rules and takes two minutes.
+          </p>
         </div>
       </aside>
     </div>

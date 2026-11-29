@@ -15,7 +15,7 @@ import type { OrderRecord } from "@/lib/models";
 // The footer shows the site domain; never bake "localhost" into a public file.
 // Set before the app modules are imported, because src/lib/site.ts reads it at load time.
 if (!process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_SITE_URL.includes("localhost")) {
-  process.env.NEXT_PUBLIC_SITE_URL = "https://possessionpack.co.uk";
+  process.env.NEXT_PUBLIC_SITE_URL = "https://possessionpac.uk";
 }
 
 async function main() {

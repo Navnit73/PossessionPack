@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { IconChevronDown } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 export function buttonClass(variant: "primary" | "accent" | "outline" | "ghost" = "primary", size: "md" | "sm" = "md") {
@@ -95,16 +96,18 @@ export function Field({
   hint,
   error,
   htmlFor,
+  className,
   children,
 }: {
   label: string;
   hint?: string;
   error?: string;
   htmlFor?: string;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <div>
+    <div className={cn("min-w-0", className)}>
       <label className="label" htmlFor={htmlFor}>
         {label}
       </label>
@@ -119,27 +122,33 @@ export function Field({
   );
 }
 
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn("input", props.className)} {...props} />;
+export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input className={cn("input", className)} {...props} />;
 }
 
-export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className={cn("select", props.className)} {...props} />;
+export function Select({ className, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="select-wrap">
+      <select className={cn("select", className)} {...props} />
+      <IconChevronDown className="select-chevron" />
+    </div>
+  );
 }
 
-export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn("textarea", props.className)} {...props} />;
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cn("textarea", className)} {...props} />;
 }
 
 export function CheckboxRow({
   label,
   hint,
+  className,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (
-    <label className="checkbox-row cursor-pointer">
+    <label className={cn("checkbox-row cursor-pointer", className)}>
       <input type="checkbox" {...props} />
-      <span>
+      <span className="min-w-0">
         <span className="block text-sm font-bold text-ink">{label}</span>
         {hint ? <span className="mt-0.5 block text-xs leading-relaxed text-muted">{hint}</span> : null}
       </span>
