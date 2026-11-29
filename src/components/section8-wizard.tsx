@@ -219,6 +219,41 @@ export function Section8Wizard() {
                   />
                 </Field>
               </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Phone (optional)" hint="Form 3A question 5.6." htmlFor="landlordPhone">
+                  <Input
+                    id="landlordPhone"
+                    type="tel"
+                    value={c.landlordPhone}
+                    onChange={(e) => update("landlordPhone", e.target.value)}
+                    autoComplete="tel"
+                  />
+                </Field>
+                <Field
+                  label="Email on the notice (optional)"
+                  hint="Q5.7: the tenant and court may serve documents here."
+                  error={errors.landlordEmail}
+                  htmlFor="landlordEmail"
+                >
+                  <Input
+                    id="landlordEmail"
+                    type="email"
+                    value={c.landlordEmail}
+                    onChange={(e) => update("landlordEmail", e.target.value)}
+                    autoComplete="email"
+                  />
+                </Field>
+                <Field label="You are signing as" hint="Form 3A question 5.2." htmlFor="signatoryCapacity">
+                  <Select
+                    id="signatoryCapacity"
+                    value={c.signatoryCapacity}
+                    onChange={(e) => update("signatoryCapacity", e.target.value as Section8Case["signatoryCapacity"])}
+                  >
+                    <option value="landlord">Landlord</option>
+                    <option value="agent">Agent</option>
+                  </Select>
+                </Field>
+              </div>
               <div className="grid gap-4 sm:grid-cols-[1.6fr_0.8fr]">
                 <Field label="Property address" error={errors.propertyAddress} htmlFor="propertyAddress">
                   <Input
@@ -381,31 +416,35 @@ export function Section8Wizard() {
                               placeholder={ground.prompts[0]}
                             />
                           </Field>
-                          {ground.id === "8" ? (
+                          {["8", "10", "11"].includes(ground.id) ? (
                             <Field
                               label="Arrears at the date of service (£)"
-                              hint={`Threshold: ${formatMoney(result.arrears?.required ?? 0)} (${ground.notice.label} notice).`}
-                              htmlFor="ground-8-arrears"
+                              hint={
+                                ground.id === "8"
+                                  ? `Ground 8 threshold: ${formatMoney(result.arrears?.required ?? 0)}. Leave out Universal Credit housing payments the tenant has not yet received.`
+                                  : "The total rent lawfully due and unpaid on the date you serve."
+                              }
+                              htmlFor={`ground-${ground.id}-arrears`}
                             >
                               <Input
-                                id="ground-8-arrears"
+                                id={`ground-${ground.id}-arrears`}
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                value={c.grounds.find((item) => item.id === "8")?.arrearsAmount ?? ""}
-                                onChange={(e) => updateGround("8", { arrearsAmount: Number(e.target.value) })}
+                                value={c.grounds.find((item) => item.id === ground.id)?.arrearsAmount ?? ""}
+                                onChange={(e) => updateGround(ground.id, { arrearsAmount: Number(e.target.value) })}
                               />
                             </Field>
                           ) : null}
                           {ground.id === "4A" ? (
                             <div className="grid gap-3 sm:grid-cols-2">
                               <CheckboxRow
-                                label="Student HMO on a joint contract"
+                                label="HMO let only to full-time students"
                                 checked={c.studentHmo}
                                 onChange={(e) => update("studentHmo", e.target.checked)}
                               />
                               <CheckboxRow
-                                label="Pre-tenancy Ground 4A notice given"
+                                label="Written Ground 4A statement given before the tenancy"
                                 checked={c.studentNoticeGiven}
                                 onChange={(e) => update("studentNoticeGiven", e.target.checked)}
                               />
@@ -434,7 +473,8 @@ export function Section8Wizard() {
               <details className="rounded-2xl bg-surface p-4">
                 <summary className="text-sm font-bold text-ink">Other grounds (advanced)</summary>
                 <p className="mt-2 text-xs leading-relaxed text-muted">
-                  Grounds 2, 6, 6B, 7, 9, 13 and 15 are less common and fact-specific. Take advice before using them.
+                  Grounds 2, 4A, 6, 6B, 7, 7A, 9, 13, 15 and 17 are less common and fact-specific. Take advice before
+                  using them. Social-landlord, agricultural, employment and supported-housing grounds are not covered.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {grounds
@@ -475,6 +515,12 @@ export function Section8Wizard() {
                 <CheckboxRow label="Licence is in place" checked={c.licensingConfirmed} onChange={(e) => update("licensingConfirmed", e.target.checked)} />
                 <CheckboxRow label="Information Sheet 2026 given" checked={c.informationSheetGiven} onChange={(e) => update("informationSheetGiven", e.target.checked)} />
                 <CheckboxRow label="Written statement given (new tenancies)" checked={c.writtenStatementGiven} onChange={(e) => update("writtenStatementGiven", e.target.checked)} />
+                <CheckboxRow
+                  label="I have been notified the tenant is in a Breathing Space"
+                  hint="Debt Respite Scheme. Blocks notices on rent arrears grounds."
+                  checked={c.breathingSpace}
+                  onChange={(e) => update("breathingSpace", e.target.checked)}
+                />
               </div>
               {c.licensingRequired && !c.licensingConfirmed ? (
                 <Alert tone="warn" title="Licensing gap">
@@ -503,14 +549,19 @@ export function Section8Wizard() {
                     onChange={(e) => update("serviceMethod", e.target.value as Section8Case["serviceMethod"])}
                   >
                     <option value="hand">Hand delivery</option>
-                    <option value="post">First-class post</option>
+                    <option value="post">Registered post</option>
                     <option value="email">Email</option>
                   </Select>
                 </Field>
               </div>
+              <p className="text-xs leading-relaxed text-muted">
+                {c.serviceMethod === "post"
+                  ? "Enter the posting date. We count service from two business days later so the date on the form is not too early."
+                  : "Enter the date the tenant receives the notice. If your tenancy agreement sets a service method, use that method."}
+              </p>
               {c.serviceMethod === "email" ? (
                 <CheckboxRow
-                  label="The tenancy allows email service, or the tenant agreed in writing"
+                  label="The written tenancy agreement says email is an agreed method of service"
                   checked={c.emailServiceAgreed}
                   onChange={(e) => update("emailServiceAgreed", e.target.checked)}
                 />

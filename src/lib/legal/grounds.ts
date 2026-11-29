@@ -14,7 +14,8 @@ export type GroundId =
   | "12"
   | "13"
   | "14"
-  | "15";
+  | "15"
+  | "17";
 
 export type GroundType = "mandatory" | "discretionary";
 
@@ -35,7 +36,23 @@ export type Ground = {
   prompts: string[];
   group: "arrears" | "owner" | "sale" | "asb" | "breach" | "other";
   warning?: string;
+  /** The tick box this ground maps to in Form 3A question 4.1 (optional summary list). */
+  form3aBox: string;
 };
+
+/** Form 3A question 4.1 tick boxes, verbatim from the May 2026 form. */
+export const FORM_3A_BOXES = [
+  "You have rent arrears of more than 13 weeks or 3 months (depending on whether your tenancy is weekly, fortnightly or monthly) (Ground 8)",
+  "You have some unpaid rent or are persistently late paying rent (Grounds 10 or 11)",
+  "Your landlord wants to use or sell the property (Grounds 1 or 1A)",
+  "Your landlord wants to rent their property to new students or workers (Grounds 4A, 5A or 5C)",
+  "Your landlord plans to re-develop their property (Ground 6)",
+  "Antisocial behaviour or breach of other legal requirements (Grounds 7A or 14)",
+  "You have breached the terms of your tenancy agreement (Ground 12)",
+  "You have allowed the condition of the property or furniture to deteriorate (Grounds 13 or 15)",
+  "You do not have the right to rent in the UK (Ground 7B)",
+  "Other (ground(s) not listed above)",
+] as const;
 
 export const grounds: Ground[] = [
   {
@@ -46,7 +63,7 @@ export const grounds: Ground[] = [
     notice: { kind: "months", label: "4 months", months: 4 },
     first12Months: false,
     reletRestriction:
-      "You cannot re-let the property for 12 months after the notice expires if you rely on this ground.",
+      "From the day you serve until 12 months after the date at question 2.1, you must not re-let the property (including as a holiday let or licence) or market it for letting. Breaching this can lead to a fine or prosecution.",
     evidence: [
       "A signed statement of intent to occupy",
       "Evidence of the family relationship, if relevant",
@@ -58,6 +75,7 @@ export const grounds: Ground[] = [
       "Why do you need the property back?",
     ],
     group: "owner",
+    form3aBox: FORM_3A_BOXES[2],
   },
   {
     id: "1A",
@@ -67,7 +85,7 @@ export const grounds: Ground[] = [
     notice: { kind: "months", label: "4 months", months: 4 },
     first12Months: false,
     reletRestriction:
-      "You cannot re-let the property for 12 months after the notice expires if you rely on this ground.",
+      "From the day you serve until 12 months after the date at question 2.1, you must not re-let the property (including as a holiday let or licence) or market it for letting. Breaching this can lead to a fine or prosecution.",
     evidence: [
       "Evidence of the intention to sell (valuation, estate agent instruction, draft particulars)",
       "A statement that you intend to sell with vacant possession",
@@ -78,11 +96,12 @@ export const grounds: Ground[] = [
       "Why do you need vacant possession rather than selling with the tenant in place?",
     ],
     group: "sale",
+    form3aBox: FORM_3A_BOXES[2],
   },
   {
     id: "2",
-    name: "Ground 2 — mortgage lender possession",
-    plain: "A mortgage lender is entitled to possession and has started proceedings.",
+    name: "Ground 2 — sale by mortgage lender",
+    plain: "The property is mortgaged, the lender is entitled to exercise its power of sale and needs vacant possession to sell.",
     type: "mandatory",
     notice: { kind: "months", label: "4 months", months: 4 },
     first12Months: true,
@@ -97,17 +116,19 @@ export const grounds: Ground[] = [
     ],
     group: "other",
     warning: "This ground is unusual and fact-specific. Take legal advice before serving.",
+    form3aBox: FORM_3A_BOXES[9],
   },
   {
     id: "4A",
     name: "Ground 4A — student HMO",
-    plain: "The property is a student HMO and you need it back for the next academic year.",
+    plain: "The property is an HMO let to full-time students and you need it back for new students for the next academic year.",
     type: "mandatory",
     notice: { kind: "months", label: "4 months", months: 4 },
     first12Months: true,
     evidence: [
-      "Tenancy agreement showing full-time students on a joint contract",
-      "The pre-tenancy notice warning that Ground 4A might be used",
+      "Tenancy agreement showing every tenant was (or was expected to become) a full-time student",
+      "The written statement given before the tenancy was entered into, warning that Ground 4A might be used",
+      "Evidence that the tenancy was entered into no more than 6 months before the tenants could move in",
       "HMO licence, if required",
     ],
     prompts: [
@@ -116,7 +137,9 @@ export const grounds: Ground[] = [
       "Which academic year do you need the property for?",
     ],
     group: "other",
-    warning: "Ground 4A only applies to certain student HMOs and requires pre-tenancy notice.",
+    warning:
+      "Ground 4A only applies to student HMOs, needs a written statement given before the tenancy, and the relevant date must fall between 1 June and 30 September.",
+    form3aBox: FORM_3A_BOXES[3],
   },
   {
     id: "6",
@@ -137,11 +160,12 @@ export const grounds: Ground[] = [
     ],
     group: "other",
     warning: "Redevelopment grounds are heavily fact-dependent. Take legal advice before serving.",
+    form3aBox: FORM_3A_BOXES[4],
   },
   {
     id: "6B",
     name: "Ground 6B — enforcement action",
-    plain: "A relevant enforcement authority requires possession to take action.",
+    plain: "You need possession to comply with enforcement action, such as a banning order, an overcrowding improvement notice, a prohibition order, a refused or revoked licence, or planning enforcement.",
     type: "mandatory",
     notice: { kind: "months", label: "4 months", months: 4 },
     first12Months: true,
@@ -155,12 +179,13 @@ export const grounds: Ground[] = [
       "What is the deadline?",
     ],
     group: "other",
-    warning: "This ground is unusual. Take legal advice before serving.",
+    warning: "This ground is unusual and the court may order you to pay the tenant compensation. Take legal advice before serving.",
+    form3aBox: FORM_3A_BOXES[9],
   },
   {
     id: "7",
     name: "Ground 7 — death of the tenant",
-    plain: "The tenant has died and the tenancy has devolved to another person.",
+    plain: "The tenancy has passed to someone under the former tenant's will or intestacy, and that person is not entitled to succeed to it.",
     type: "mandatory",
     notice: { kind: "months", label: "2 months", months: 2 },
     first12Months: true,
@@ -171,6 +196,9 @@ export const grounds: Ground[] = [
       "What evidence do you hold?",
     ],
     group: "other",
+    warning:
+      "Proceedings must normally begin within 12 months of the tenant's death (or of when you became aware of it, if the court allows). This ground usually cannot be used against someone who lived there as their main home before the death.",
+    form3aBox: FORM_3A_BOXES[9],
   },
   {
     id: "7A",
@@ -190,7 +218,9 @@ export const grounds: Ground[] = [
       "Summarise the incidents and dates.",
     ],
     group: "asb",
-    warning: "Court proceedings may begin immediately, but evidence must be strong.",
+    warning:
+      "Court proceedings may begin immediately after service, but the court cannot make a possession order until 14 days have passed. A conviction or finding under appeal does not count.",
+    form3aBox: FORM_3A_BOXES[5],
   },
   {
     id: "8",
@@ -212,13 +242,14 @@ export const grounds: Ground[] = [
     ],
     group: "arrears",
     warning:
-      "Ground 8 is assessed at both service and the hearing. If the tenant pays down the arrears, the mandatory ground may fail.",
+      "Ground 8 is assessed at both service and the hearing. Universal Credit housing payments the tenant has not yet received are ignored when counting the arrears.",
+    form3aBox: FORM_3A_BOXES[0],
   },
   {
     id: "9",
     name: "Ground 9 — suitable alternative accommodation",
-    plain: "Suitable alternative accommodation is available for the tenant.",
-    type: "mandatory",
+    plain: "Suitable alternative accommodation is, or will be, available for the tenant when the possession order takes effect.",
+    type: "discretionary",
     notice: { kind: "months", label: "2 months", months: 2 },
     first12Months: true,
     evidence: [
@@ -232,7 +263,8 @@ export const grounds: Ground[] = [
       "When is it available?",
     ],
     group: "other",
-    warning: "Suitability is fact-specific. Take legal advice before serving.",
+    warning: "Suitability is fact-specific and the court must also find it reasonable to order possession. Take legal advice before serving.",
+    form3aBox: FORM_3A_BOXES[9],
   },
   {
     id: "10",
@@ -252,6 +284,7 @@ export const grounds: Ground[] = [
       "What have you done to recover the arrears?",
     ],
     group: "arrears",
+    form3aBox: FORM_3A_BOXES[1],
   },
   {
     id: "11",
@@ -271,6 +304,7 @@ export const grounds: Ground[] = [
       "What reminders have you sent?",
     ],
     group: "arrears",
+    form3aBox: FORM_3A_BOXES[1],
   },
   {
     id: "12",
@@ -290,11 +324,12 @@ export const grounds: Ground[] = [
       "What evidence do you have?",
     ],
     group: "breach",
+    form3aBox: FORM_3A_BOXES[6],
   },
   {
     id: "13",
     name: "Ground 13 — deterioration of the property",
-    plain: "The tenant or someone in the household has allowed the property to deteriorate.",
+    plain: "The condition of the property or the common parts has deteriorated because of the tenant or someone living there.",
     type: "discretionary",
     notice: { kind: "days", label: "2 weeks", days: 14 },
     first12Months: true,
@@ -309,6 +344,7 @@ export const grounds: Ground[] = [
       "What evidence do you have?",
     ],
     group: "breach",
+    form3aBox: FORM_3A_BOXES[7],
   },
   {
     id: "14",
@@ -329,26 +365,49 @@ export const grounds: Ground[] = [
       "What evidence do you have?",
     ],
     group: "asb",
-    warning: "Court proceedings may begin immediately, but the judge has discretion.",
+    warning:
+      "Court proceedings may begin immediately after service, but this is a discretionary ground: the court must also find it reasonable to order possession.",
+    form3aBox: FORM_3A_BOXES[5],
   },
   {
     id: "15",
-    name: "Ground 15 — false statement",
-    plain: "The tenant gave a false statement to obtain the tenancy.",
+    name: "Ground 15 — deterioration of furniture",
+    plain: "Furniture provided under the tenancy has deteriorated because of ill-treatment by the tenant or someone living there.",
+    type: "discretionary",
+    notice: { kind: "days", label: "2 weeks", days: 14 },
+    first12Months: true,
+    evidence: [
+      "Inventory and check-in report listing the furniture and its condition",
+      "Dated photos of the damage",
+      "Repair or replacement quotes and invoices",
+    ],
+    prompts: [
+      "Which furniture has been damaged?",
+      "What condition was it in at the start of the tenancy?",
+      "What evidence do you have?",
+    ],
+    group: "breach",
+    form3aBox: FORM_3A_BOXES[7],
+  },
+  {
+    id: "17",
+    name: "Ground 17 — false statement",
+    plain: "You were induced to grant the tenancy by a false statement made knowingly or recklessly by the tenant, or by someone acting at the tenant's instigation.",
     type: "discretionary",
     notice: { kind: "days", label: "2 weeks", days: 14 },
     first12Months: true,
     evidence: [
       "The false statement or document",
-      "The tenancy application",
-      "Evidence that the statement was false and material",
+      "The tenancy application and referencing",
+      "Evidence that the statement was false and that it led you to grant the tenancy",
     ],
     prompts: [
       "What statement was false?",
-      "When was it made?",
-      "How did you discover it was false?",
+      "When and by whom was it made?",
+      "How did you discover it was false, and why did it matter to your decision?",
     ],
     group: "breach",
+    form3aBox: FORM_3A_BOXES[9],
   },
 ];
 

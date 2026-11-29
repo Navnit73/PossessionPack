@@ -10,7 +10,7 @@ import { IconArrowRight, IconCheck, IconDownload, IconFile } from "@/components/
 export const metadata = buildMetadata({
   title: "Free Section 8 sample pack — see the PDF first",
   description:
-    "Download a free, watermarked 4-page sample of the Section 8 notice pack: case summary, Form 3A completion sheet, validity checklist and certificate of service.",
+    "Download the full Section 8 pack, watermarked, for a generic example case: case summary, Form 3A completion sheet with the official ground wording, validity checklist, arrears schedule, service record and next steps.",
   path: "/sample-pack",
 });
 
@@ -37,10 +37,11 @@ const faqs = [
 ];
 
 const pages = [
-  ["01", "Case summary", "The parties, property, tenancy dates and rent in the order Form 3A uses."],
-  ["02", "Form 3A completion sheet", "Every field, the ground, the particulars and the earliest court date."],
-  ["03", "Validity and compliance checklist", "Deposit, EPC, gas, EICR, licensing, Information Sheet and service checks."],
-  ["04", "Certificate of service", "A record of who was served, when, how, and the evidence to keep."],
+  ["01", "Case summary", "Key dates, the parties, the grounds and how the question 2.1 date is worked out."],
+  ["02", "Form 3A completion sheet", "Questions 1.1 to 5.7 in order, with the official GOV.UK legal wording for each ground."],
+  ["03", "Validity and compliance checklist", "Readiness score; deposit, Breathing Space, EPC, gas, EICR, licensing and Information Sheet checks."],
+  ["04", "Evidence and service record", "Evidence by ground, an arrears schedule with your rent dates, and a service record."],
+  ["05", "Next steps and sources", "Your timeline, applying to court (N5, N119), and the official sources."],
 ];
 
 export default function SamplePackPage() {
@@ -76,8 +77,8 @@ export default function SamplePackPage() {
                 See the pack before you pay.
               </h1>
               <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-ink/75">
-                A four-page, watermarked sample of the Section 8 pack. Same structure as the paid pack, using a generic
-                example so you can see exactly what you get.
+                The complete Section 8 pack, watermarked, for a generic example case. It is the same file a paying
+                customer gets, so you can see exactly what you are buying.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <a href="/possessionpack-sample.pdf" download className="btn btn-accent">
@@ -90,7 +91,7 @@ export default function SamplePackPage() {
                 </ButtonLink>
               </div>
               <p className="mt-4 text-xs font-semibold text-muted">
-                PDF · 4 pages · No email required · Generic example
+                PDF · 14 pages · No email required · Generic example
               </p>
             </div>
 
@@ -107,8 +108,8 @@ export default function SamplePackPage() {
               <div className="space-y-3 p-5">
                 {[
                   ["Case summary", "Parties, property, tenancy, rent"],
-                  ["Notice calculation", "Ground, notice period, court date"],
-                  ["Form 3A fields", "Field-by-field completion"],
+                  ["Form 3A, question by question", "1.1 to 5.7, in the form's order"],
+                  ["Official ground wording", "Ready to copy into question 4.2"],
                   ["Validity checklist", "Deposit, certificates, service"],
                 ].map(([title, detail]) => (
                   <div key={title} className="flex items-start gap-3 rounded-xl bg-paper px-3 py-2.5">
@@ -133,7 +134,7 @@ export default function SamplePackPage() {
       <section className="container-page py-16 sm:py-24">
         <SectionHeading
           eyebrow="Inside the sample"
-          title="Four pages, same structure as the paid pack."
+          title="The whole pack, with a generic example case."
           intro="The sample is not a teaser. It is the actual pack layout with a generic case, so you can check the level of detail before buying."
         />
         <div className="mt-10 grid gap-4 sm:grid-cols-2">

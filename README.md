@@ -22,7 +22,7 @@ The product is a **document preparation service**, not a law firm. It checks the
 
 ## Trust and conversion pages
 
-- `/sample-pack` — watermarked 4-page sample PDF, no email required.
+- `/sample-pack` — the full Section 8 pack for a generic case, watermarked, no email required. Regenerate with `pnpm sample:pdf` after any rules or PDF change.
 - `/cookies` — essential storage and Razorpay third-party cookies.
 - `/security` — data minimisation, access, retention and subprocessors.
 - `/legal-updates` — dated rules and form review log.
@@ -126,12 +126,14 @@ If generation fails after payment, the order is marked `paid` with `documentsSta
 
 ## PDF packs
 
-- **Section 8:** case summary + Form 3A completion sheet, validity and compliance checklist, evidence/arrears schedule/certificate of service, next steps and sources.
-- **Form 4A:** case summary + completion sheet, eligibility and date check, certificate of service and next steps.
+Every order produces one combined PDF (`00-Complete-…`, cover + contents) plus the same sections as separate files, zipped with a README.
 
-PDFs use `pdf-lib` standard fonts. The builder is in `src/lib/pdf/`. Text is normalised to WinAnsi-safe characters.
+- **Section 8:** case summary with key dates; Form 3A completion sheet mapped to the official question numbers (1.1–5.7), with question 4.1 boxes pre-ticked and the **official GOV.UK legal wording** for each ground (question 4.2, Crown copyright, OGL); validity checklist with readiness score; evidence checklist, arrears schedule pre-filled with rent due dates, and service record (N215); next steps and sources.
+- **Form 4A:** case summary; start-date calculation (2 months, 52/53 weeks, rent day per Note A); completion sheet (1.1–4.7, charges table, signature); eligibility check and tribunal explainer; covering letter, service record and next steps.
 
-The pack is deliberately a **completion pack**, not a facsimile of the government form. It tells the landlord to copy the final wording onto the current prescribed form. This is both a legal risk control and a trust signal.
+Packs are recalculated from the stored answers at generation time, so they always use the current rules engine. The builder is in `src/lib/pdf/builder.ts` (pdf-lib, Helvetica/WinAnsi). The ground wording lives in `src/lib/legal/ground-wording.ts`, generated from the GOV.UK PDF; regenerate it if GOV.UK reissues the document.
+
+The pack is deliberately a **completion pack**, not a facsimile of the government form. The landlord copies the answers onto the current prescribed form.
 
 ## SEO
 
@@ -154,7 +156,7 @@ Before launch:
 
 The final build was checked with:
 
-- `pnpm test` — 13 rules and signature tests pass.
+- `pnpm test` — 26 rules, date and signature tests pass.
 - `pnpm typecheck` — clean.
 - `pnpm build` — production build passes.
 - Full sitemap crawl — 30 public URLs, no broken internal links, one H1 each, unique titles and descriptions, valid canonicals and JSON-LD.
@@ -171,7 +173,7 @@ pnpm typecheck
 pnpm build
 ```
 
-The tests cover the Section 8 notice periods, the Ground 8 threshold, the first-12-months rule, deposit blockers, ASB immediacy, and the Form 4A date rules.
+The tests cover every ground's notice period and mandatory/discretionary type, the GOV.UK worked example, the Ground 8 threshold (monthly, fortnightly), the first-year rule, the deposit bar and its 7A/14 exemption, Breathing Space, postal service, and the Form 4A 52/53-week and rent-day rules.
 
 ## Deploy
 

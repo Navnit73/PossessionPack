@@ -24,7 +24,7 @@ const faqs = [
   {
     question: "How much notice does a Section 8 notice need?",
     answer:
-      "It depends on the ground. Ground 8, 10 and 11 need four weeks; Ground 1, 1A, 2, 4A, 6 and 6B need four months; Ground 12, 13 and 15 need two weeks; Ground 7A and 14 can be immediate. If you use more than one ground, the longest period applies.",
+      "It depends on the ground. Grounds 1, 1A, 2, 4A, 6 and 6B need four months; Grounds 7 and 9 need two months; Grounds 8, 10 and 11 need four weeks; Grounds 12, 13, 15 and 17 need two weeks; with Ground 7A or 14 you can apply to court immediately. If you use more than one ground, the longest period applies, unless Ground 7A or 14 is included.",
   },
   {
     question: "Can I still use Section 21?",

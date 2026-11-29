@@ -28,12 +28,12 @@ const faqs = [
   {
     question: "Which ground is easiest to prove?",
     answer:
-      "Ground 8 is mandatory if you can prove at least three months' arrears at service and at the hearing. Grounds 10 and 11 are discretionary. Ground 1A (sale) is mandatory but needs four months' notice and cannot be used in the first 12 months.",
+      "Ground 8 is mandatory if you can prove at least three months' arrears at service and at the hearing. Grounds 10 and 11 are discretionary. Ground 1A (sale) is mandatory but needs four months' notice, and the date on the notice cannot fall in the first year. Ground 9 (suitable alternative accommodation) is discretionary.",
   },
   {
     question: "Can I use Ground 1 or 1A in the first year?",
     answer:
-      "No. Grounds 1 and 1A cannot be used to obtain possession in the first 12 months of the tenancy. They also carry a 12-month re-letting restriction after the notice expires.",
+      "You can serve during the first year, but the date at question 2.1 of Form 3A must be on or after the tenancy's first anniversary. With four months' notice, that means serving from month 8 at the earliest. Both grounds also stop you re-letting or marketing the property from the day you serve until 12 months after the 2.1 date.",
   },
 ];
 
@@ -116,7 +116,7 @@ export default function GroundsPage() {
             },
             {
               title: "Sale or moving in: 1A and 1",
-              body: "Both need four months' notice, cannot be used in the first 12 months, and carry a 12-month re-letting restriction. Evidence: intention to sell or occupy.",
+              body: "Both need four months' notice, the date at question 2.1 cannot fall in the first year of the tenancy, and both carry a re-letting restriction. Evidence: intention to sell or occupy.",
             },
             {
               title: "Breach or ASB: 12 and 14",
@@ -139,7 +139,7 @@ export default function GroundsPage() {
               If the tenant owes less, Grounds 10 and 11 may be the better route, even though they are discretionary.
             </p>
             <p>
-              If you want to sell, Ground 1A is available after the first 12 months, with four months&apos; notice. If a
+              If you want to sell, Ground 1A needs four months&apos; notice and a court date on or after the tenancy&apos;s first anniversary, so you can serve from month 8. If a
               family member wants to move in, Ground 1 has similar timing. Do not use these grounds if the real reason is
               something else; the court can test the intention.
             </p>

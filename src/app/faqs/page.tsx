@@ -50,7 +50,7 @@ const groups = [
       {
         question: "How much notice does a Section 8 notice need?",
         answer:
-          "It depends on the ground. Ground 8, 10 and 11 need four weeks; Ground 1, 1A, 2, 4A, 6 and 6B need four months; Ground 12, 13 and 15 need two weeks; Ground 7A and 14 can be immediate. If you use more than one ground, the longest period applies.",
+          "It depends on the ground. Grounds 1, 1A, 2, 4A, 6 and 6B need four months; Grounds 7 and 9 need two months; Grounds 8, 10 and 11 need four weeks; Grounds 12, 13, 15 and 17 need two weeks; with Ground 7A or 14 you can apply to court immediately. If you use more than one ground, the longest period applies, unless Ground 7A or 14 is included.",
       },
       {
         question: "What is the Ground 8 threshold?",
@@ -90,17 +90,17 @@ const groups = [
       {
         question: "Can I increase rent in the first year?",
         answer:
-          "No. The new rent cannot take effect until at least 12 months after the tenancy started. If there was a previous increase, the 12 months run from that increase.",
+          "No. The first increase cannot start until 52 weeks after the tenancy began. Later increases need 52 weeks (sometimes 53) since the last increase. The new rent must also start on a rent day, at the beginning of a tenancy period.",
       },
       {
         question: "Can I increase rent more than once a year?",
         answer:
-          "No. A landlord cannot increase the rent more than once in any 12-month period. A second notice in the same period is not enforceable.",
+          "No. Under Section 13 each increase must start at least 52 weeks after the previous one (53 weeks in some cases, see Note A3 on Form 4A). A notice proposing an earlier date is invalid.",
       },
       {
         question: "Can the tenant challenge the increase?",
         answer:
-          "Yes. The tenant can apply to the First-tier Tribunal if they believe the proposed rent is above the open market rent. The tribunal can determine the rent.",
+          "Yes. The tenant can refer the rent to the First-tier Tribunal before the proposed start date. The tribunal decides the open-market rent, but the tenant never has to pay more than the rent you proposed, and the new rent does not apply until the tribunal decides.",
       },
     ],
   },

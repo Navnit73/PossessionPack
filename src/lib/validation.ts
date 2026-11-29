@@ -16,6 +16,9 @@ export const groundSelectionSchema = z.object({
 export const section8CaseSchema = z.object({
   landlordName: z.string().trim().min(2, "Enter your name").max(120),
   landlordAddress: z.string().trim().min(5, "Enter your correspondence address").max(300),
+  landlordPhone: z.string().trim().max(40).default(""),
+  landlordEmail: z.union([z.string().trim().email("Enter a valid email address").max(200), z.literal("")]).default(""),
+  signatoryCapacity: z.enum(["landlord", "agent"]).default("landlord"),
   propertyAddress: z.string().trim().min(5, "Enter the property address").max(300),
   postcode: z.string().trim().min(5, "Enter the postcode").max(12),
   propertyInEngland: z.boolean(),
@@ -43,11 +46,15 @@ export const section8CaseSchema = z.object({
   studentHmo: z.boolean(),
   studentNoticeGiven: z.boolean(),
   asbEvidence: text(4000),
+  breathingSpace: z.boolean().default(false),
 });
 
 export const rentIncreaseCaseSchema = z.object({
   landlordName: z.string().trim().min(2, "Enter your name").max(120),
   landlordAddress: z.string().trim().min(5, "Enter your correspondence address").max(300),
+  landlordPhone: z.string().trim().max(40).default(""),
+  landlordEmail: z.union([z.string().trim().email("Enter a valid email address").max(200), z.literal("")]).default(""),
+  signatoryCapacity: z.enum(["landlord", "agent"]).default("landlord"),
   propertyAddress: z.string().trim().min(5, "Enter the property address").max(300),
   postcode: z.string().trim().min(5, "Enter the postcode").max(12),
   propertyInEngland: z.boolean(),
@@ -56,6 +63,8 @@ export const rentIncreaseCaseSchema = z.object({
   currentRent: z.coerce.number().positive("Enter the current rent").max(1_000_000),
   rentFrequency: z.enum(["monthly", "weekly", "fortnightly"]),
   lastIncreaseDate: z.union([isoDate, z.literal("")]).default(""),
+  firstIncreaseAfter2003Date: z.union([isoDate, z.literal("")]).default(""),
+  billsIncludedInRent: z.boolean().default(false),
   proposedRent: z.coerce.number().positive("Enter the proposed rent").max(1_000_000),
   serviceDate: isoDate,
   serviceMethod: z.enum(["hand", "post", "email"]),

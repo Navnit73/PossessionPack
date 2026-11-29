@@ -32,7 +32,7 @@ const faqs = [
   {
     question: "What is a blocker?",
     answer:
-      "A blocker is an answer that could invalidate the notice or prevent a possession order, such as an unprotected deposit, a ground used in the first 12 months, or Ground 8 below the three-month threshold.",
+      "A blocker is an answer that could invalidate the notice or prevent a possession order, such as an unprotected deposit, the wrong ground for the facts, or Ground 8 below the three-month threshold.",
   },
 ];
 

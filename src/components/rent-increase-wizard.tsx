@@ -172,6 +172,20 @@ export function RentIncreaseWizard() {
                   <Input id="ri-address" value={c.landlordAddress} onChange={(e) => update("landlordAddress", e.target.value)} placeholder="e.g. 12 High Street, Leeds LS1 1AA" />
                 </Field>
               </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Phone (optional)" hint="Form 4A question 2.3." htmlFor="ri-phone">
+                  <Input id="ri-phone" type="tel" value={c.landlordPhone} onChange={(e) => update("landlordPhone", e.target.value)} autoComplete="tel" />
+                </Field>
+                <Field label="Email on the notice (optional)" hint="The tenant and tribunal may serve documents here." htmlFor="ri-contact-email">
+                  <Input id="ri-contact-email" type="email" value={c.landlordEmail} onChange={(e) => update("landlordEmail", e.target.value)} autoComplete="email" />
+                </Field>
+                <Field label="You are signing as" htmlFor="ri-capacity">
+                  <Select id="ri-capacity" value={c.signatoryCapacity} onChange={(e) => update("signatoryCapacity", e.target.value as RentIncreaseCase["signatoryCapacity"])}>
+                    <option value="landlord">Landlord</option>
+                    <option value="agent">Landlord&apos;s agent</option>
+                  </Select>
+                </Field>
+              </div>
               <div className="grid gap-4 sm:grid-cols-[1.6fr_0.8fr]">
                 <Field label="Property address" error={errors.propertyAddress} htmlFor="ri-property">
                   <Input id="ri-property" value={c.propertyAddress} onChange={(e) => update("propertyAddress", e.target.value)} placeholder="e.g. 4 Park Road, London" />
@@ -238,17 +252,30 @@ export function RentIncreaseWizard() {
                 <Field label="Proposed new rent (£)" error={errors.proposedRent} htmlFor="ri-proposed">
                   <Input id="ri-proposed" type="number" min={0} step="0.01" value={c.proposedRent || ""} onChange={(e) => update("proposedRent", Number(e.target.value))} />
                 </Field>
-                <Field label="Date of last increase (optional)" hint="Leave blank if the rent has never been increased." htmlFor="ri-last">
+                <Field label="Date the last increase took effect (optional)" hint="Form 4A Q4.3. Leave blank if the rent has never been increased." htmlFor="ri-last">
                   <Input id="ri-last" type="date" value={c.lastIncreaseDate} max={todayISO()} onChange={(e) => update("lastIncreaseDate", e.target.value)} />
                 </Field>
+                <Field
+                  label="First increase after 11 February 2003 (optional)"
+                  hint="Form 4A Q4.4. Decides whether 52 or 53 weeks apply. Leave blank if there has been none."
+                  htmlFor="ri-first2003"
+                >
+                  <Input id="ri-first2003" type="date" value={c.firstIncreaseAfter2003Date} max={todayISO()} onChange={(e) => update("firstIncreaseAfter2003Date", e.target.value)} />
+                </Field>
               </div>
+              <CheckboxRow
+                label="Bills or fixed service charges are included in the rent"
+                hint="Council tax, water, fuel, communications or fixed service charges (Form 4A Q4.7). Leave unticked if the tenant pays these separately."
+                checked={c.billsIncludedInRent}
+                onChange={(e) => update("billsIncludedInRent", e.target.checked)}
+              />
               <div className="rounded-2xl bg-paper-deep p-4">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-muted">Live date check</p>
                 <div className="mt-2 grid gap-2 text-sm text-ink/85 sm:grid-cols-2">
-                  <p><strong>2 months:</strong> {formatDate(result.earliestByNotice)}</p>
-                  <p><strong>First 12 months:</strong> {formatDate(result.earliestByTenancy)}</p>
-                  <p><strong>Last increase + 12:</strong> {result.earliestByLastIncrease ? formatDate(result.earliestByLastIncrease) : "No previous increase"}</p>
-                  <p><strong>Earliest lawful start:</strong> {formatDate(result.earliestStartDate)}</p>
+                  <p><strong>2 months&apos; notice:</strong> {formatDate(result.earliestByNotice)}</p>
+                  <p><strong>52 weeks from tenancy start:</strong> {formatDate(result.earliestByTenancy)}</p>
+                  <p><strong>{result.fiftyThreeWeekRule ? "53" : "52"} weeks from last increase:</strong> {result.earliestByLastIncrease ? formatDate(result.earliestByLastIncrease) : "No previous increase"}</p>
+                  <p><strong>Next rent day (start date):</strong> {formatDate(result.earliestStartDate)}</p>
                 </div>
                 <p className="mt-3 text-sm font-bold text-forest">
                   The new rent cannot start before {formatDate(result.earliestStartDate)}.
@@ -276,14 +303,14 @@ export function RentIncreaseWizard() {
                 <Field label="Service method" htmlFor="ri-method">
                   <Select id="ri-method" value={c.serviceMethod} onChange={(e) => update("serviceMethod", e.target.value as RentIncreaseCase["serviceMethod"])}>
                     <option value="hand">Hand delivery</option>
-                    <option value="post">First-class post</option>
+                    <option value="post">Registered post</option>
                     <option value="email">Email</option>
                   </Select>
                 </Field>
               </div>
               {c.serviceMethod === "email" ? (
                 <CheckboxRow
-                  label="The tenancy allows email service, or the tenant agreed in writing"
+                  label="The written tenancy agreement lists email as an agreed method of service"
                   checked={c.emailServiceAgreed}
                   onChange={(e) => update("emailServiceAgreed", e.target.checked)}
                 />

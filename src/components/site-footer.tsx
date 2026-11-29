@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { site } from "@/lib/site";
-import { IconArrowUpRight, IconMail, IconMapPin } from "@/components/icons";
+import { IconArrowUpRight, IconMail, IconMapPin, BrandMark } from "@/components/icons";
 
 const columns = [
   {
@@ -56,13 +56,7 @@ export function SiteFooter() {
         <div className="grid gap-12 lg:grid-cols-[1.3fr_2fr]">
           <div>
             <Link href="/" className="flex items-center gap-2.5" aria-label={`${site.name} home`}>
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-lime text-forest">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M6 3h9l4 4v14H6z" />
-                  <path d="M14 3v5h5" />
-                  <path d="M9 13h6M9 17h4" />
-                </svg>
-              </span>
+              <BrandMark className="h-9 w-9 shrink-0" />
               <span className="display text-[22px] font-semibold">PossessionPack</span>
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/70">

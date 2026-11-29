@@ -17,9 +17,14 @@ export type GroundSelection = {
   arrearsAmount?: number;
 };
 
+export type SignatoryCapacity = "landlord" | "agent";
+
 export type Section8Case = {
   landlordName: string;
   landlordAddress: string;
+  landlordPhone: string;
+  landlordEmail: string;
+  signatoryCapacity: SignatoryCapacity;
   propertyAddress: string;
   postcode: string;
   propertyInEngland: boolean;
@@ -47,6 +52,7 @@ export type Section8Case = {
   studentHmo: boolean;
   studentNoticeGiven: boolean;
   asbEvidence: string;
+  breathingSpace: boolean;
 };
 
 export type IssueSeverity = "blocker" | "warning" | "pass";
@@ -72,6 +78,10 @@ export type Section8Result = {
   noticeLabel: string;
   noticeDays: number;
   earliestCourtDate: string;
+  /** Plain-English reasons the question 2.1 date was moved later than the minimum notice period. */
+  dateAdjustments: string[];
+  /** Date the notice is treated as served. Same as serviceDate except for post, where 2 business days are added. */
+  effectiveServiceDate: string;
   noticeValidUntil: string;
   first12MonthsEnd: string;
   issues: Issue[];
@@ -87,6 +97,9 @@ export function emptySection8Case(): Section8Case {
   return {
     landlordName: "",
     landlordAddress: "",
+    landlordPhone: "",
+    landlordEmail: "",
+    signatoryCapacity: "landlord",
     propertyAddress: "",
     postcode: "",
     propertyInEngland: true,
@@ -114,8 +127,24 @@ export function emptySection8Case(): Section8Case {
     studentHmo: false,
     studentNoticeGiven: false,
     asbEvidence: "",
+    breathingSpace: false,
   };
 }
+
+/** Add business days (Mon–Fri). Bank holidays are not modelled, so the caller should keep a margin. */
+export function addBusinessDaysISO(value: string, days: number): string {
+  let current = value;
+  let added = 0;
+  while (added < days) {
+    current = addDaysISO(current, 1);
+    const weekday = parseISODate(current).getDay();
+    if (weekday !== 0 && weekday !== 6) added += 1;
+  }
+  return current;
+}
+
+const ARREARS_GROUNDS: GroundId[] = ["8", "10", "11"];
+const ASB_GROUNDS: GroundId[] = ["7A", "14"];
 
 export function calculateRentArrearsThreshold(rentAmount: number, frequency: RentFrequency): number {
   if (frequency === "weekly") return roundMoney(rentAmount * 13);
@@ -147,7 +176,6 @@ export function calculateSection8(input: Section8Case): Section8Result {
   const serviceDate = c.serviceDate || todayISO();
   const tenancyStart = c.tenancyStartDate || serviceDate;
   const first12MonthsEnd = addMonthsISO(tenancyStart, 12);
-  const inFirst12Months = serviceDate < first12MonthsEnd;
 
   const selectedGrounds = c.grounds
     .map((selection) => getGround(selection.id))
@@ -265,16 +293,6 @@ export function calculateSection8(input: Section8Case): Section8Result {
     const selection = c.grounds.find((item) => item.id === ground.id);
     const particulars = selection?.particulars?.trim() ?? "";
 
-    if (!ground.first12Months && inFirst12Months) {
-      addIssue(issues, {
-        id: `ground-${ground.id}-first12`,
-        severity: "blocker",
-        title: `${ground.name} cannot be used in the first 12 months`,
-        detail: `The tenancy started on ${formatDate(tenancyStart)} and the first 12 months end on ${formatDate(first12MonthsEnd)}.`,
-        fix: "Wait until the first 12 months have passed, or choose a ground that is available now.",
-      });
-    }
-
     if (ground.id === "4A" && (!c.studentHmo || !c.studentNoticeGiven)) {
       addIssue(issues, {
         id: "ground-4a-conditions",
@@ -286,7 +304,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       });
     }
 
-    if (["2", "6", "6B", "9"].includes(ground.id)) {
+    if (["2", "6", "6B", "7", "9"].includes(ground.id)) {
       addIssue(issues, {
         id: `ground-${ground.id}-advice`,
         severity: "warning",
@@ -296,7 +314,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       });
     }
 
-    if (["12", "13", "15"].includes(ground.id) && particulars.length < 20) {
+    if (["12", "13", "15", "17"].includes(ground.id) && particulars.length < 20) {
       addIssue(issues, {
         id: `ground-${ground.id}-particulars`,
         severity: "warning",
@@ -344,8 +362,9 @@ export function calculateSection8(input: Section8Case): Section8Result {
   // ---- Arrears / Ground 8 ----------------------------------------------
   let arrears: ArrearsCheck | null = null;
   const ground8 = c.grounds.find((ground) => ground.id === "8");
-  if (ground8 || c.grounds.some((ground) => ["10", "11"].includes(ground.id))) {
-    const amount = Number(ground8?.arrearsAmount ?? 0);
+  const arrearsSelections = c.grounds.filter((ground) => ARREARS_GROUNDS.includes(ground.id));
+  if (arrearsSelections.length > 0) {
+    const amount = Math.max(0, ...arrearsSelections.map((ground) => Number(ground.arrearsAmount ?? 0) || 0));
     const required = calculateRentArrearsThreshold(c.rentAmount, c.rentFrequency);
     const basis =
       c.rentFrequency === "monthly"
@@ -375,12 +394,12 @@ export function calculateSection8(input: Section8Case): Section8Result {
         severity: "warning",
         title: "Ground 8 must still be met at the hearing",
         detail:
-          "If the tenant pays enough to bring the arrears below the threshold before the hearing, the mandatory ground can fail.",
-        fix: "Plead Grounds 10 and 11 as fallback grounds and keep the rent statement up to date.",
+          "If the tenant pays enough to bring the arrears below the threshold before the hearing, the mandatory ground fails. Universal Credit housing payments that are due to the tenant but not yet received are ignored when counting the arrears.",
+        fix: "Plead Grounds 10 and 11 as fallback grounds, keep the rent statement up to date, and check whether any arrears relate to a Universal Credit payment the tenant has not yet received.",
       });
     }
 
-    if (!ground8 && c.grounds.some((ground) => ["10", "11"].includes(ground.id)) && amount <= 0) {
+    if (!ground8 && c.grounds.some((ground) => ground.id === "10") && amount <= 0) {
       addIssue(issues, {
         id: "arrears-amount",
         severity: "warning",
@@ -391,33 +410,50 @@ export function calculateSection8(input: Section8Case): Section8Result {
     }
   }
 
+  if (arrearsSelections.length > 0 && c.breathingSpace) {
+    addIssue(issues, {
+      id: "breathing-space",
+      severity: "blocker",
+      title: "Tenant is in a Breathing Space",
+      detail:
+        "While a tenant is in a Breathing Space (Debt Respite Scheme), you must not serve a notice relying on rent arrears grounds (8, 10 or 11) unless a court has given permission.",
+      fix: "Wait until you are notified that the Breathing Space has ended, or contact the named debt adviser. Non-arrears grounds are not affected.",
+    });
+  }
+
   // ---- Compliance blockers ---------------------------------------------
+  // Since 1 May 2026 the deposit bar (Housing Act 2004 s.215, as amended) applies to every
+  // ground except the antisocial behaviour grounds 7A and 14.
+  const asbOnly = selectedGrounds.length > 0 && selectedGrounds.every((ground) => ASB_GROUNDS.includes(ground.id));
+  const depositSeverity: IssueSeverity = asbOnly ? "warning" : "blocker";
+  const depositBarNote = asbOnly
+    ? " Grounds 7A and 14 are exempt from this bar, but the tenant can still claim a penalty of up to three times the deposit."
+    : " The bar applies to every ground except 7A and 14.";
   if (c.depositTaken) {
     if (!c.depositProtected) {
       addIssue(issues, {
         id: "deposit-protection",
-        severity: "blocker",
+        severity: depositSeverity,
         title: "Deposit is not protected",
-        detail:
-          "A court will not normally make a possession order if a tenancy deposit has not been protected in a government-approved scheme.",
-        fix: "Protect the deposit and serve the prescribed information before serving the notice. Take advice if the deposit was never protected.",
+        detail: `The court cannot make a possession order while a deposit is unprotected in a government-approved scheme.${depositBarNote}`,
+        fix: "Protect the deposit and serve the prescribed information before serving the notice, or return the deposit. Take advice if the deposit was never protected.",
       });
     } else {
       addIssue(issues, {
         id: "deposit-protection",
         severity: "pass",
         title: "Deposit protected",
-        detail: "The deposit is recorded as protected in a government-approved scheme.",
+        detail:
+          "The deposit is recorded as protected in a government-approved scheme. If it was protected after the 30-day deadline, the possession bar is lifted, but the tenant can still claim one to three times the deposit. A deposit taken as something other than money must be returned before any possession order can be made.",
       });
     }
 
     if (!c.prescribedInfoGiven) {
       addIssue(issues, {
         id: "prescribed-info",
-        severity: "blocker",
+        severity: depositSeverity,
         title: "Deposit prescribed information not given",
-        detail:
-          "The prescribed information must normally be given within 30 days of receiving the deposit.",
+        detail: `The prescribed information must be given within 30 days of receiving the deposit. Until it is given, the court cannot make a possession order.${depositBarNote}`,
         fix: "Serve the prescribed information now and keep proof. Take advice before serving the notice.",
       });
     } else {
@@ -433,7 +469,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       id: "deposit-protection",
       severity: "pass",
       title: "No deposit taken",
-      detail: "The deposit-protection bar does not apply if no deposit was taken.",
+      detail: "The deposit-protection bar does not apply if no deposit was taken. Holding deposits that were refunded or applied to the deposit do not count.",
     });
   }
 
@@ -442,7 +478,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       id: "epc",
       severity: "warning",
       title: "EPC not recorded as given",
-      detail: "A valid EPC must be given to the tenant. A missing EPC can undermine possession.",
+      detail: "A valid EPC must be given to the tenant at the start of the tenancy. A missing EPC is a compliance breach that a tenant or court may raise.",
       fix: "Obtain a valid EPC and give a copy to the tenant before serving.",
     });
   } else {
@@ -476,7 +512,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       id: "eicr",
       severity: "warning",
       title: "EICR not recorded as given",
-      detail: "A valid electrical installation condition report must be given to the tenant.",
+      detail: "A valid electrical installation condition report (renewed at least every 5 years) must be given to the tenant.",
       fix: "Obtain a valid EICR and give a copy to the tenant.",
     });
   } else {
@@ -493,7 +529,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       id: "licensing",
       severity: "warning",
       title: "Property licensing not confirmed",
-      detail: "If the property needs a selective, additional or HMO licence, operating without one can block possession.",
+      detail: "If the property needs a selective, additional or HMO licence, letting without one is an offence and exposes you to rent repayment orders and penalties.",
       fix: "Check the council's licensing scheme and confirm the licence is in place.",
     });
   } else if (c.licensingRequired && c.licensingConfirmed) {
@@ -511,7 +547,7 @@ export function calculateSection8(input: Section8Case): Section8Result {
       severity: "warning",
       title: "Renters' Rights Act Information Sheet not recorded as given",
       detail:
-        "Most landlords had to give the Information Sheet 2026 to existing tenants by 31 May 2026, and must give it at the start of a new tenancy.",
+        "For tenancies with a written agreement made before 1 May 2026, landlords had to give the Renters' Rights Act Information Sheet 2026 to every tenant by 31 May 2026. Failing to do so can lead to a fine.",
       fix: "Serve the Information Sheet on every tenant and keep proof.",
     });
   } else {
@@ -550,12 +586,23 @@ export function calculateSection8(input: Section8Case): Section8Result {
       id: "email-service",
       severity: "warning",
       title: "Email service not agreed in the tenancy",
-      detail: "Email service is only safe if the tenancy agreement allows it or the tenant has agreed in writing.",
-      fix: "Use hand delivery or post, or obtain written agreement to email service.",
+      detail: "GOV.UK guidance says only serve by email if the written tenancy agreement is clear that email is an agreed method of service.",
+      fix: "Hand it to the tenant in person, deliver it to the property, or use registered post.",
     });
   }
 
   // ---- Notice calculation ----------------------------------------------
+  // Posted notices are not served on the day of posting. Use the second business day after
+  // posting (the CPR 6.26 deemed-service convention) so the date on the form is never too early.
+  const effectiveServiceDate = c.serviceMethod === "post" ? addBusinessDaysISO(serviceDate, 2) : serviceDate;
+  if (c.serviceMethod === "post") {
+    addIssue(issues, {
+      id: "postal-service",
+      severity: "pass",
+      title: "Postal service buffer applied",
+      detail: `You chose post. The dates assume the notice is served two business days after posting (${formatDate(effectiveServiceDate)}). There is no fixed statutory rule for when a posted Section 8 notice is served, so check the tracking: if it was delivered later, the date at question 2.1 must still be a full notice period after delivery. Hand delivery avoids this uncertainty.`,
+    });
+  }
   const asbImmediate = selectedGrounds.some((ground) => ["7A", "14"].includes(ground.id));
   const monthGrounds = selectedGrounds.filter((ground) => ground.notice.kind === "months");
   const dayGrounds = selectedGrounds.filter((ground) => ground.notice.kind === "days");
@@ -565,47 +612,108 @@ export function calculateSection8(input: Section8Case): Section8Result {
   let noticeKind: Section8Result["noticeKind"] = "immediate";
   let noticeLabel = "Immediate";
   let noticeDays = 0;
-  let earliestCourtDate = serviceDate;
+  let earliestCourtDate = effectiveServiceDate;
 
   if (selectedGrounds.length > 0 && !asbImmediate) {
     if (maxMonths > 0) {
       noticeKind = "months";
       noticeLabel = `${maxMonths} month${maxMonths === 1 ? "" : "s"}`;
       noticeDays = maxMonths * 30;
-      earliestCourtDate = addMonthsISO(serviceDate, maxMonths);
+      earliestCourtDate = addMonthsISO(effectiveServiceDate, maxMonths);
     } else if (maxDays > 0) {
       noticeKind = "days";
       noticeLabel = `${maxDays / 7} week${maxDays / 7 === 1 ? "" : "s"}`;
       noticeDays = maxDays;
-      earliestCourtDate = addDaysISO(serviceDate, maxDays);
+      earliestCourtDate = addDaysISO(effectiveServiceDate, maxDays);
     }
   } else if (asbImmediate) {
     noticeKind = "immediate";
     noticeLabel = "Immediate (ASB ground included)";
     noticeDays = 0;
-    earliestCourtDate = serviceDate;
+    earliestCourtDate = effectiveServiceDate;
     addIssue(issues, {
       id: "asb-immediate",
       severity: "warning",
       title: "An antisocial behaviour ground is included",
       detail:
-        "If Ground 7A or Ground 14 is included, court proceedings may begin immediately after service. The other grounds may still need their own notice period.",
-      fix: "Take advice before issuing the claim, especially if you are mixing ASB and non-ASB grounds.",
+        "GOV.UK guidance: if Ground 7A or 14 is included, you can apply to court on the day you serve the notice, even if you also use grounds that normally need longer notice. You can enter the service date at question 2.1.",
+      fix: "The court must still be satisfied on each ground. Keep a dated incident log and take advice before issuing.",
     });
   }
 
   if (maxMonths > 0 && maxDays > 0 && !asbImmediate) {
-    const monthDate = addMonthsISO(serviceDate, maxMonths);
-    const dayDate = addDaysISO(serviceDate, maxDays);
+    const monthDate = addMonthsISO(effectiveServiceDate, maxMonths);
+    const dayDate = addDaysISO(effectiveServiceDate, maxDays);
     earliestCourtDate = laterDate(monthDate, dayDate);
   }
 
   if (selectedGrounds.length === 0) {
-    earliestCourtDate = serviceDate;
+    earliestCourtDate = effectiveServiceDate;
     noticeLabel = "Not calculated";
   }
 
   const noticeValidUntil = addMonthsISO(serviceDate, 12);
+
+  // ---- "Relevant date" adjustments --------------------------------------
+  // For Grounds 1, 1A and 4A the statutory test is applied at the "relevant date", which for a
+  // served notice is the date specified in it (Form 3A question 2.1) - Explanatory Notes to the
+  // RRA 2025; GOV.UK legal-wording explanations; Shelter Legal. A later date is always allowed,
+  // so we move the 2.1 date rather than refuse the notice.
+  const dateAdjustments: string[] = [];
+  if (selectedGrounds.some((ground) => !ground.first12Months) && c.tenancyStartDate) {
+    const anniversary = first12MonthsEnd;
+    const names = selectedGrounds.filter((ground) => !ground.first12Months).map((ground) => `Ground ${ground.id}`).join(" and ");
+    if (earliestCourtDate < anniversary) {
+      dateAdjustments.push(
+        `${names}: the tenancy must have begun at least 1 year before the date at question 2.1, so the date is moved from ${formatDate(earliestCourtDate)} to the first anniversary of the tenancy, ${formatDate(anniversary)}.`,
+      );
+      earliestCourtDate = anniversary;
+      addIssue(issues, {
+        id: "first-year-date",
+        severity: "pass",
+        title: "Question 2.1 date moved to the tenancy's first anniversary",
+        detail: `${names} cannot be relied on with a date in the first year of the tenancy. You can serve now, but the date at question 2.1 is set to ${formatDate(anniversary)}.`,
+      });
+    } else {
+      addIssue(issues, {
+        id: "first-year-date",
+        severity: "pass",
+        title: "First-year rule met",
+        detail: `The question 2.1 date (${formatDate(earliestCourtDate)}) is on or after the first anniversary of the tenancy (${formatDate(anniversary)}).`,
+      });
+    }
+  }
+  if (selectedGrounds.some((ground) => ground.id === "4A")) {
+    const date = parseISODate(earliestCourtDate);
+    const month = date.getMonth() + 1;
+    if (month < 6 || month > 9) {
+      const year = month < 6 ? date.getFullYear() : date.getFullYear() + 1;
+      const june = `${year}-06-01`;
+      dateAdjustments.push(
+        `Ground 4A: the date at question 2.1 must fall between 1 June and 30 September, so it is moved from ${formatDate(earliestCourtDate)} to ${formatDate(june)}.`,
+      );
+      earliestCourtDate = june;
+    }
+    if (earliestCourtDate > noticeValidUntil) {
+      addIssue(issues, {
+        id: "ground-4a-window",
+        severity: "blocker",
+        title: "Ground 4A window falls after the notice lapses",
+        detail: `The next 1 June–30 September window starts after ${formatDate(noticeValidUntil)}, when this notice stops being usable.`,
+        fix: "Serve the notice later, so that the 4-month period ends between 1 June and 30 September.",
+      });
+    }
+  }
+  if (asbImmediate && dateAdjustments.length > 0) {
+    addIssue(issues, {
+      id: "asb-date-conflict",
+      severity: "warning",
+      title: "Mixing antisocial behaviour grounds with Ground 1, 1A or 4A",
+      detail:
+        "Ground 7A or 14 would let you apply immediately, but the date needed for Ground 1, 1A or 4A is later. One notice can only show one date at question 2.1.",
+      fix: "Consider serving separate notices, and take legal advice.",
+    });
+  }
   if (serviceDate < addMonthsISO(todayISO(), -12)) {
     addIssue(issues, {
       id: "expired",
@@ -628,6 +736,8 @@ export function calculateSection8(input: Section8Case): Section8Result {
     noticeLabel,
     noticeDays,
     earliestCourtDate,
+    dateAdjustments,
+    effectiveServiceDate,
     noticeValidUntil,
     first12MonthsEnd,
     issues,
@@ -654,7 +764,7 @@ export function groundParticulars(input: Section8Case): Array<{ ground: Ground; 
       const ground = getGround(selection.id);
       if (!ground) return null;
       const extra =
-        selection.id === "8" && selection.arrearsAmount
+        ARREARS_GROUNDS.includes(selection.id) && selection.arrearsAmount
           ? `\nArrears at the date of service: ${formatMoney(selection.arrearsAmount)}.`
           : "";
       return { ground, particulars: `${selection.particulars}${extra}`.trim() };

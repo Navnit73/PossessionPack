@@ -9,7 +9,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sample:pdf": "tsx scripts/build-sample-pack.ts"
   },
   "dependencies": {
     "date-fns": "^4.4.0",

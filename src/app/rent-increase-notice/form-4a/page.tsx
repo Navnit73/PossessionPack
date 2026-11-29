@@ -22,12 +22,12 @@ const faqs = [
   {
     question: "What date do I put on Form 4A?",
     answer:
-      "The date you serve the notice, and the date the new rent starts. The start date must be at least two months after service and satisfy the 12-month rules.",
+      "The date you serve the notice, and the date the new rent starts. The start date must be at least two months after service, satisfy the 52-week rules, and fall on a rent day.",
   },
   {
     question: "Can I increase the rent by any amount?",
     answer:
-      "There is no statutory cap, but the tenant can challenge an increase above the open market rent at the First-tier Tribunal. Keep evidence of comparable rents.",
+      "There is no statutory cap, but the tenant can refer the rent to the First-tier Tribunal before the start date. The tribunal decides the open-market rent; the tenant will not pay more than you proposed. Keep evidence of comparable rents.",
   },
   {
     question: "What if the tenant does not sign?",
@@ -37,12 +37,15 @@ const faqs = [
 ];
 
 const fields = [
-  ["Landlord / agent", "Name, address and capacity. Match the tenancy records."],
-  ["Tenant(s)", "Every tenant named on the tenancy, with the property address."],
-  ["Current rent", "The rent currently payable and the payment frequency."],
-  ["New rent", "The proposed rent and the frequency. Keep the same basis unless agreed."],
-  ["New rent start date", "The latest of: service + 2 months, tenancy start + 12 months, last increase + 12 months."],
-  ["Signature and date", "Sign and date. Keep a signed copy and proof of service."],
+  ["1.1–1.2 Tenant(s) and property", "Every tenant on a joint tenancy, and the address of the premises."],
+  ["2.1–2.3 Landlord", "Name, contact address, and optional phone and email (the tenant and tribunal may serve documents by email)."],
+  ["3.1–3.3 Agent", "Only if an agent is acting."],
+  ["4.1 Current rent", "The rent now payable and how often (per week, fortnight, four weeks or month)."],
+  ["4.2–4.4 Dates", "Tenancy start, the most recent increase, and the first increase after 11 February 2003 (decides 52 or 53 weeks)."],
+  ["4.5 New rent", "The proposed rent, on the same tenancy period."],
+  ["4.6 Start date", "The latest of: service + 2 months, 52 weeks after the tenancy began, and 52 (or 53) weeks after the last increase, moved to the next rent day."],
+  ["4.7 Charges", "Council tax, water, fuel, communications and fixed service charges included in the rent, or 'nil'."],
+  ["Signature", "Landlord or agent signs, prints their name and dates it. Joint landlords each sign or one signs for all."],
 ];
 
 export default function Form4APage() {
@@ -98,7 +101,7 @@ export default function Form4APage() {
                 enforceable for the date it proposes.
               </p>
               <div className="mt-4 space-y-2">
-                {["Service + 2 months", "Tenancy start + 12 months", "Last increase + 12 months"].map((item) => (
+                {["Service + 2 months", "Tenancy start + 52 weeks", "Last increase + 52 weeks, on a rent day"].map((item) => (
                   <p key={item} className="flex items-start gap-2 text-sm text-ink/85">
                     <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
                     {item}
@@ -141,17 +144,18 @@ export default function Form4APage() {
           <h3>2. Getting the date wrong</h3>
           <p>
             The two-month rule is only one of the three. If the last increase was eight months ago, the new rent cannot
-            start until 12 months after that increase, even if the two months have passed.
+            start until 52 weeks after that increase, even if the two months have passed. The date must also be a rent
+            day: if the tenancy began on the 20th, the new rent must start on the 20th.
           </p>
           <h3>3. Increasing more than once a year</h3>
           <p>
-            A second notice in the same 12-month period is not enforceable. If you need to correct a figure, take advice
-            before serving another notice.
+            A notice proposing a start date less than 52 weeks after the last increase is invalid. If you need to correct
+            a figure, take advice before serving another notice.
           </p>
 
           <Alert tone="warn" title="The tenant can challenge">
-            The tenant can apply to the First-tier Tribunal if they believe the proposed rent is above the open market
-            rent. Keep evidence of comparable rents and be ready to justify the figure.
+            The tenant can refer the rent to the First-tier Tribunal before the start date. The tribunal decides the
+            open-market rent; the tenant will not pay more than you proposed. Keep evidence of comparable rents.
           </Alert>
 
           <h2>Serving the notice</h2>

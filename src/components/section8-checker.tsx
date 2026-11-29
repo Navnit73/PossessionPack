@@ -307,7 +307,7 @@ export function Section8Checker() {
                   onChange={(e) => update("serviceMethod", e.target.value as Section8Case["serviceMethod"])}
                 >
                   <option value="hand">Hand delivery</option>
-                  <option value="post">First-class post</option>
+                  <option value="post">Registered post</option>
                   <option value="email">Email</option>
                 </Select>
               </Field>

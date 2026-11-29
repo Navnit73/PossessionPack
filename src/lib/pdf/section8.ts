@@ -1,25 +1,37 @@
-import { PackPdf, type ChecklistItem } from "@/lib/pdf/builder";
+import { PackPdf, type ChecklistItem, type DocMeta, type KeyDate } from "@/lib/pdf/builder";
 import type { OrderRecord, StoredDocument } from "@/lib/models";
 import type { Issue, Section8Case, Section8Result } from "@/lib/legal/section8";
-import { evidenceForGrounds, formatMoney, groundParticulars } from "@/lib/legal/section8";
-import { formatDate, parseISODate, toISODate } from "@/lib/utils";
+import { calculateRentArrearsThreshold, formatMoney } from "@/lib/legal/section8";
+import { FORM_3A_BOXES } from "@/lib/legal/grounds";
+import { groundWording, LEGAL_WORDING_SOURCE } from "@/lib/legal/ground-wording";
+import { rentDueDates } from "@/lib/legal/rent-increase";
+import { formatDate } from "@/lib/utils";
 import { site } from "@/lib/site";
 
-function generatedOn(order: OrderRecord): string {
-  return formatDate(order.createdAt ?? new Date());
-}
+const RULES_REVIEWED = formatDate(site.lastReviewed);
+const PACK_NAME = "Section 8 Notice Pack";
 
-function coverMeta(order: OrderRecord, c: Section8Case, title: string, subtitle: string) {
+type Ctx = { order: OrderRecord; c: Section8Case; r: Section8Result; meta: DocMeta };
+
+function docMeta(order: OrderRecord): DocMeta {
   return {
     brand: site.name,
-    documentTitle: title,
-    subtitle,
+    packName: PACK_NAME,
     orderId: order.orderId,
-    preparedFor: c.landlordName || order.email,
-    property: `${c.propertyAddress}, ${c.postcode}`,
-    generatedOn: generatedOn(order),
-    badge: "SECTION 8 · FORM 3A PREPARATION",
+    preparedOn: formatDate(order.paidAt ?? order.createdAt ?? new Date()),
+    rulesReviewed: RULES_REVIEWED,
+    site: site.url.replace(/^https?:\/\//, ""),
   };
+}
+
+function propertyLine(c: Section8Case) {
+  return [c.propertyAddress, c.postcode].filter((part) => part && part.trim()).join(", ");
+}
+
+function serviceMethodLabel(c: Section8Case) {
+  if (c.serviceMethod === "hand") return "By hand";
+  if (c.serviceMethod === "post") return "Registered post";
+  return "Email (agreed in the tenancy)";
 }
 
 function statusFor(issue: Issue): ChecklistItem["status"] {
@@ -28,357 +40,474 @@ function statusFor(issue: Issue): ChecklistItem["status"] {
   return "fail";
 }
 
-async function caseSummaryPdf(order: OrderRecord, c: Section8Case, r: Section8Result): Promise<Uint8Array> {
-  const pdf = await PackPdf.create("Section 8 — Case summary and Form 3A completion sheet");
-  pdf.cover(
-    coverMeta(
-      order,
-      c,
-      "Section 8 notice pack",
-      "Case summary, notice-period calculation and a field-by-field Form 3A completion sheet.",
-    ),
-  );
-  pdf.pageBreak();
+function overallStatus(r: Section8Result) {
+  if (r.blockers.length > 0) {
+    return {
+      tone: "danger" as const,
+      label: `Do not serve yet: ${r.blockers.length} blocker${r.blockers.length === 1 ? "" : "s"} found`,
+      detail: `${r.blockers.map((b) => b.title).join("; ")}. Each blocker could invalidate the notice or stop the court making an order. The validity checklist explains how to fix each one.`,
+    };
+  }
+  if (r.warnings.length > 0) {
+    return {
+      tone: "warn" as const,
+      label: `No blockers. ${r.warnings.length} point${r.warnings.length === 1 ? "" : "s"} to check before serving`,
+      detail: "Warnings are not automatic failures, but a tenant or the court may raise them. Read the validity checklist and keep the evidence listed.",
+    };
+  }
+  return {
+    tone: "success" as const,
+    label: "No blockers or warnings on the answers given",
+    detail: "Keep the supporting documents listed in this pack. A clean check is based on your answers; it is not a guarantee of the court's decision.",
+  };
+}
 
-  pdf.title("Case summary", 22);
-  pdf.paragraph(
-    "This sheet pulls the facts from your answers into the order they appear on Form 3A. Use it to complete the current prescribed form downloaded from GOV.UK. Do not serve this sheet instead of Form 3A.",
-  );
+function keyDates(c: Section8Case, r: Section8Result): KeyDate[] {
+  return [
+    {
+      label: c.serviceMethod === "post" ? "Posted on" : "Served on",
+      value: formatDate(c.serviceDate),
+      note: c.serviceMethod === "post" ? `Treated as served ${formatDate(r.effectiveServiceDate)}` : serviceMethodLabel(c),
+    },
+    {
+      label: "Form 3A question 2.1",
+      value: formatDate(r.earliestCourtDate),
+      note: `Earliest court date (${r.noticeLabel.toLowerCase()})`,
+      highlight: true,
+    },
+    {
+      label: "Notice lapses",
+      value: formatDate(r.noticeValidUntil),
+      note: "Issue court proceedings before this date",
+    },
+  ];
+}
 
-  pdf.sectionTitle("01", "The parties and the property");
-  pdf.kv("Landlord / agent", c.landlordName || "-", { strong: true });
-  pdf.kv("Correspondence address", c.landlordAddress || "-");
-  pdf.kv("Property", `${c.propertyAddress}, ${c.postcode}`, { strong: true });
-  pdf.kv("Tenant(s)", c.tenantNames.join(", ") || "-");
+// --------------------------------------------------------------------------
+// Writers: each writes one document's body into a PackPdf. They are used both
+// for the individual PDFs and for the combined "complete pack".
+// --------------------------------------------------------------------------
+
+function writeOverview(pdf: PackPdf, { c, r }: Ctx) {
+  pdf.setRunningTitle("Case summary");
+  pdf.mark("1. Case summary");
+  pdf.title(
+    "Case summary",
+    "Your answers, the notice-period calculation and the dates that matter, on one page. Read this first, then use the Form 3A completion sheet to fill in the official form.",
+  );
+  const status = overallStatus(r);
+  pdf.noteBox(status.label, status.detail, status.tone);
+  pdf.keyDates(keyDates(c, r));
+
+  pdf.sectionTitle("A", "Parties and tenancy");
+  pdf.kv(c.signatoryCapacity === "agent" ? "Agent" : "Landlord", c.landlordName, { strong: true });
+  pdf.kv("Correspondence address", c.landlordAddress);
+  pdf.kv("Property", propertyLine(c), { strong: true });
+  pdf.kv(c.tenantNames.length === 1 ? "Tenant" : `Tenants (${c.tenantNames.length})`, c.tenantNames.join("\n"));
   pdf.kv("Tenancy started", formatDate(c.tenancyStartDate));
   pdf.kv("Rent", `${formatMoney(c.rentAmount)} ${c.rentFrequency}`);
-  pdf.kv("Deposit taken", c.depositTaken ? "Yes" : "No");
-  pdf.kv("Service date", formatDate(c.serviceDate));
-  pdf.kv(
-    "Service method",
-    c.serviceMethod === "hand" ? "Hand delivery" : c.serviceMethod === "post" ? "First-class post" : "Email",
-  );
+  pdf.kv("Deposit", c.depositTaken ? (c.depositProtected ? "Taken and protected" : "Taken, NOT protected") : "None taken");
+  pdf.kv("Service", `${serviceMethodLabel(c)} on ${formatDate(c.serviceDate)}`);
 
-  pdf.sectionTitle("02", "Notice calculation");
-  const groundRows = r.selectedGrounds.map((ground) => [
-    ground.id,
-    ground.name.replace(/^Ground\s+\S+\s+—\s+/, ""),
-    ground.type === "mandatory" ? "Mandatory" : "Discretionary",
-    ground.notice.label,
-  ]);
-  pdf.table(["Ground", "What it covers", "Type", "Minimum notice"], groundRows, [52, 250, 95, 94]);
-  pdf.kv("Longest notice period", r.noticeLabel, { strong: true });
-  pdf.kv("Earliest court application", formatDate(r.earliestCourtDate), { strong: true });
-  pdf.kv("Notice valid until", formatDate(r.noticeValidUntil));
-  pdf.kv("First 12 months end", formatDate(r.first12MonthsEnd));
+  pdf.sectionTitle("B", "Grounds and notice period");
+  pdf.table(
+    ["Ground", "What it covers", "Type", "Minimum notice"],
+    r.selectedGrounds.map((ground) => [
+      ground.id,
+      groundWording[ground.id]?.officialTitle ?? ground.name,
+      ground.type === "mandatory" ? "Mandatory" : "Discretionary",
+      ground.notice.label,
+    ]),
+    [52, 240, 103, 100],
+  );
+  pdf.kv("Notice period used", r.noticeLabel, { strong: true });
+  pdf.kv("Earliest court date (Q2.1)", formatDate(r.earliestCourtDate), { strong: true });
+  pdf.kv("Notice usable until", `${formatDate(r.noticeValidUntil)} (12 months from service)`);
   if (r.arrears) {
     pdf.kv(
-      "Ground 8 arrears",
-      `${formatMoney(r.arrears.amount)} against a ${formatMoney(r.arrears.required)} threshold (${r.arrears.basis}) — ${r.arrears.met ? "met" : "not met"}`,
+      "Arrears at service",
+      `${formatMoney(r.arrears.amount)}${r.selectedGrounds.some((g) => g.id === "8") ? ` against a Ground 8 threshold of ${formatMoney(r.arrears.required)} (${r.arrears.basis}): ${r.arrears.met ? "met" : "NOT met"}` : ""}`,
     );
   }
-  pdf.noteBox(
-    "How the earliest date is calculated",
-    "The date is the date you served (or will serve) plus the longest notice period of the grounds selected. If Ground 7A or Ground 14 is included, court proceedings may begin immediately, but the other grounds may still need their own period. Always check the tenancy's service clause and deemed-service rules.",
-    "info",
+  pdf.small(
+    [
+      "How the date is worked out: GOV.UK says the question 2.1 date must be the day after the notice period ends, counting from the day the notice is served; with several grounds, the longest period applies.",
+      r.dateAdjustments.length
+        ? r.dateAdjustments.join(" ")
+        : r.asbImmediate
+          ? "Ground 7A or 14 is included, so you may apply on the day you serve."
+          : `Here, ${r.noticeLabel.toLowerCase()} from ${formatDate(r.effectiveServiceDate)} gives ${formatDate(r.earliestCourtDate)}.`,
+      c.serviceMethod === "post" ? "Posted notices are treated as served two business days after posting (bank holidays not counted)." : "",
+      "You may enter a later date, never an earlier one.",
+    ]
+      .filter(Boolean)
+      .join(" "),
   );
+}
 
-  pdf.sectionTitle("03", "Form 3A completion sheet");
-  pdf.paragraph(
-    "Copy each block below into the matching section of the current Form 3A. The form requires the full legal text of every ground; copy that wording from the official legal-wording document linked on GOV.UK. This sheet gives you the facts, dates and particulars, not a replacement for the statutory wording.",
+function writeForm3aSheet(pdf: PackPdf, { c, r }: Ctx) {
+  pdf.freshPage();
+  pdf.setRunningTitle("Form 3A completion sheet");
+  pdf.mark("2. Form 3A completion sheet");
+  pdf.title(
+    "Form 3A completion sheet",
+    "Each box below matches a question on the official Form 3A (version 05.26). Download the current form from GOV.UK, copy each answer into the matching question, then sign and date it. Do not serve this sheet instead of Form 3A.",
   );
-
-  pdf.subheading("Section 1 — To (tenant)");
-  for (const tenant of c.tenantNames) {
-    pdf.bullet(`Name: ${tenant}`);
-  }
-  pdf.bullet(`Address: ${c.propertyAddress}, ${c.postcode}`);
-
-  pdf.subheading("Section 2 — Property");
-  pdf.bullet(`${c.propertyAddress}, ${c.postcode}`);
-
-  pdf.subheading("Section 3 — Landlord / agent");
-  pdf.bullet(`Name: ${c.landlordName || "[your name]"}`);
-  pdf.bullet(`Address: ${c.landlordAddress || "[your correspondence address]"}`);
-
-  pdf.subheading("Section 4 — Grounds relied on");
-  for (const item of groundParticulars(c)) {
-    pdf.bullet(`${item.ground.name} (${item.ground.type}) — notice: ${item.ground.notice.label}`);
-    pdf.small(`Statutory wording: copy the exact text for Ground ${item.ground.id} from the GOV.UK Form 3A legal-wording document.`);
-    pdf.paragraph(item.particulars || "[add your facts]", { size: 9.6, color: undefined });
-    pdf.spacer(4);
-  }
-  if (c.additionalFacts.trim()) {
-    pdf.subheading("Additional facts");
-    pdf.paragraph(c.additionalFacts);
-  }
-
-  pdf.subheading("Section 5 — Earliest date for court proceedings");
-  pdf.paragraph(formatDate(r.earliestCourtDate), { size: 12 });
-  pdf.small("Enter this date in the Form 3A field for the earliest date on which proceedings may begin.");
-
-  pdf.subheading("Section 6 — Signature and date");
-  pdf.paragraph("Signed: ______________________________");
-  pdf.paragraph("Name: ______________________________");
-  pdf.paragraph("Date: ______________________________");
-  pdf.small("Sign as the landlord or the landlord's authorised agent. Keep a copy of the signed form.");
-
   pdf.noteBox(
-    "Before you serve",
-    "Check the form version is current. The prescribed form can be reissued. This pack was generated from rules reviewed on 29 November 2026. Re-check GOV.UK before service.",
+    "Use the right form",
+    "Form 3A is for private landlords in England. Form 3 is for social landlords only. Older versions of Form 3 are not valid for notices served from 1 May 2026. Check the version code in the footer of the form (05.26 or later).",
     "warn",
   );
 
-  return pdf.finish();
-}
+  pdf.sectionTitle("1", "The tenant(s) details", { mark: true });
+  pdf.formField("1.1", "Full name(s) of tenant(s)", c.tenantNames.join("\n"), {
+    note: "If it is a joint tenancy you must list all of the tenants, using the names on the tenancy agreement.",
+  });
+  pdf.formField("1.2", "Your landlord is seeking possession of the following property", [c.propertyAddress, c.postcode].filter(Boolean).join("\n"), {
+    note: "The form splits this into first line, second line, town or city, county (optional) and postcode.",
+  });
 
-async function validityPdf(order: OrderRecord, c: Section8Case, r: Section8Result): Promise<Uint8Array> {
-  const pdf = await PackPdf.create("Section 8 — Validity and compliance checklist");
-  pdf.title("Validity and compliance checklist", 24);
+  pdf.sectionTitle("2", "Earliest date your landlord can apply to court", { mark: true });
+  pdf.formField("2.1", "Your landlord cannot begin court proceedings for possession earlier than", formatDate(r.earliestCourtDate), {
+    emphasis: true,
+    note: r.dateAdjustments.length
+      ? r.dateAdjustments.join(" ")
+      : r.asbImmediate
+        ? "Ground 7A or 14 is included, so GOV.UK says you may enter the date you serve the notice and apply to court immediately."
+        : `The day after the ${r.noticeLabel.toLowerCase()} notice period ends, counted from ${formatDate(r.effectiveServiceDate)}. Re-calculate if you serve on a different date.`,
+  });
+
+  pdf.sectionTitle("3", "Latest date your landlord can apply to court", { mark: true });
   pdf.paragraph(
-    "This checklist records what you told us and flags the issues that can undermine a Section 8 notice. A green result is not a guarantee that a court will accept the notice. A red result should be fixed, or reviewed with a solicitor, before you serve.",
-  );
-  pdf.kv("Order", order.orderId);
-  pdf.kv("Property", `${c.propertyAddress}, ${c.postcode}`);
-  pdf.kv("Readiness score", `${r.readinessScore}/100`, { strong: true });
-  pdf.kv("Blockers", `${r.blockers.length}`);
-  pdf.kv("Warnings", `${r.warnings.length}`);
-  pdf.spacer(8);
-
-  pdf.noteBox(
-    r.blockers.length > 0 ? "Do not serve yet" : r.warnings.length > 0 ? "Check the warnings before serving" : "No blockers found",
-    r.blockers.length > 0
-      ? "One or more blockers could invalidate the notice or prevent a possession order. Fix them first, or take legal advice."
-      : r.warnings.length > 0
-        ? "Warnings are not automatic failures, but a court or the tenant may challenge them. Keep the evidence."
-        : "The answers you gave did not trigger any blockers or warnings. Keep the supporting documents with this pack.",
-    r.blockers.length > 0 ? "danger" : r.warnings.length > 0 ? "warn" : "success",
+    `Nothing to fill in. The form states that the notice is valid for 12 months from the date of service. On your dates, that is ${formatDate(r.noticeValidUntil)}. A Breathing Space can extend this for rent arrears notices.`,
   );
 
-  pdf.sectionTitle("01", "Blockers");
-  if (r.blockers.length === 0) {
-    pdf.paragraph("None recorded.");
-  } else {
-    for (const issue of r.blockers) {
-      pdf.subheading(issue.title);
-      pdf.paragraph(issue.detail);
-      if (issue.fix) pdf.paragraph(`Fix: ${issue.fix}`, { size: 9.6, color: undefined });
-      pdf.spacer(4);
+  pdf.sectionTitle("4", "Landlord's reasons for asking you to leave", { mark: true });
+  pdf.subheading("Question 4.1 (optional): tick the matching common reasons");
+  const ticked = new Set(r.selectedGrounds.map((ground) => ground.form3aBox));
+  pdf.checkboxList(FORM_3A_BOXES.map((label) => ({ label, checked: ticked.has(label) })));
+
+  pdf.subheading("Question 4.2 (mandatory): full legal wording of each ground");
+  pdf.paragraph(
+    `Copy the wording below into question 4.2, exactly as written, for every ground you rely on. It is reproduced from ${LEGAL_WORDING_SOURCE}. GOV.UK also advises adding the short explanation shown above each ground. Do not rely on the name of the ground alone; incomplete or inaccurate wording can make the notice invalid. Continue on an extra sheet if needed.`,
+  );
+  for (const ground of r.selectedGrounds) {
+    const wording = groundWording[ground.id];
+    pdf.subheading(`Ground ${ground.id} – ${wording?.officialTitle ?? ground.name}`);
+    if (wording) {
+      pdf.quote("Explanation (GOV.UK)", wording.explanation);
+      pdf.quote(`Legal wording – Ground ${ground.id}`, wording.legal);
+    } else {
+      pdf.small(`Copy the wording for Ground ${ground.id} from the GOV.UK legal-wording document.`);
     }
   }
 
-  pdf.sectionTitle("02", "Warnings");
-  if (r.warnings.length === 0) {
-    pdf.paragraph("None recorded.");
-  } else {
-    for (const issue of r.warnings) {
-      pdf.subheading(issue.title);
-      pdf.paragraph(issue.detail);
-      if (issue.fix) pdf.paragraph(`Fix: ${issue.fix}`, { size: 9.6, color: undefined });
-      pdf.spacer(4);
+  pdf.subheading("Question 4.3 (mandatory): your explanation for each ground");
+  pdf.paragraph(
+    "GOV.UK: write a heading for each ground you are using and explain in your own words why you believe you can use that ground, with as much evidence as possible. Your answers are set out below under the heading to use.",
+  );
+  for (const selection of c.grounds) {
+    const ground = r.selectedGrounds.find((item) => item.id === selection.id);
+    if (!ground) continue;
+    const lines = [selection.particulars.trim() || "[Add the facts: what happened, when, amounts, and the evidence you hold.]"];
+    if (["8", "10", "11"].includes(ground.id) && selection.arrearsAmount) {
+      lines.push(
+        `Rent is ${formatMoney(c.rentAmount)} payable ${c.rentFrequency}. At the date of service the arrears are ${formatMoney(selection.arrearsAmount)}.${ground.id === "8" && r.arrears ? ` This is at least ${r.arrears.basis.replace(/ \(.*\)/, "")} (${formatMoney(r.arrears.required)}).` : ""} A rent statement is attached.`,
+      );
     }
+    if (["7A", "14"].includes(ground.id) && c.asbEvidence.trim()) lines.push(c.asbEvidence.trim());
+    pdf.formField(`4.3`, `Ground ${ground.id} – ${groundWording[ground.id]?.officialTitle ?? ground.name}`, lines.join("\n\n"));
+  }
+  if (c.additionalFacts.trim()) {
+    pdf.formField("4.3", "Additional background (optional)", c.additionalFacts.trim());
   }
 
-  pdf.sectionTitle("03", "Full checklist");
-  const items: ChecklistItem[] = r.issues.map((issue) => ({
-    label: issue.title,
-    status: statusFor(issue),
-    detail: issue.detail,
-  }));
-  pdf.checklist(items);
-
-  pdf.sectionTitle("04", "Documents to keep with the pack");
-  for (const doc of [
-    "Signed tenancy agreement and any renewal or variation",
-    "Deposit protection certificate and prescribed information, with proof of service",
-    "Current EPC and proof it was given to the tenant",
-    "Current gas safety record (CP12) and proof it was given",
-    "EICR and proof it was given",
-    "Property licence, if required, and conditions",
-    "Renters' Rights Act Information Sheet 2026 and proof of service",
-    "Written statement of terms for tenancies from 1 May 2026",
-    "Rent statement, bank statements and arrears calculation",
-    "Evidence for each ground: messages, photos, invoices, witness statements, reports",
-    "Proof of service of the Section 8 notice",
-  ]) {
-    pdf.bullet(doc);
-  }
+  pdf.sectionTitle("5", "Contact details of the landlord, licensor or agent", { mark: true });
+  pdf.formField("5.1", "Signed", "", { minLines: 2, note: "Sign by hand or electronically. Joint landlords either each sign (additional signatures box) or agree that one signs for all." });
+  pdf.subheading("5.2  I am the");
+  pdf.checkboxList([
+    { label: "Landlord", checked: c.signatoryCapacity === "landlord" },
+    { label: "Agent", checked: c.signatoryCapacity === "agent" },
+    { label: "Licensor", checked: false },
+  ]);
+  pdf.formField("5.3", "Date", "", { note: "The date you sign. Sign on or before the day you serve." });
+  pdf.formField("5.4", "Name of landlord, licensor, or agent", c.landlordName);
+  pdf.formField("5.5", "Address of landlord, licensor, or agent", c.landlordAddress);
+  pdf.formField("5.6", "Phone number", c.landlordPhone || "", { note: c.landlordPhone ? undefined : "Optional. Leave blank or add a number." });
+  pdf.formField("5.7", "Email", c.landlordEmail || "", {
+    note: "If you give an email address, you agree that the tenant and the court may use it to serve documents on you.",
+  });
 
   pdf.noteBox(
-    "The limit of this check",
-    "This is an automated check based on your answers. It does not review your documents, verify the law, or predict a court's decision. If a blocker or warning is unclear, take advice from a housing solicitor.",
+    "Section 6 needs nothing from you",
+    "Section 6 (information for tenants) is pre-printed. Do not remove or alter any part of the form. Give each tenant a copy and keep the original with your proof of service.",
     "info",
   );
-
-  return pdf.finish();
 }
 
-async function evidencePdf(order: OrderRecord, c: Section8Case, r: Section8Result): Promise<Uint8Array> {
-  const pdf = await PackPdf.create("Section 8 — Evidence, arrears schedule and certificate of service");
-  pdf.title("Evidence and service", 24);
-  pdf.paragraph(
-    "The notice starts the process; the evidence wins the case. Use this pack to organise the documents a court will expect and to record how the notice was served.",
+function writeValidity(pdf: PackPdf, { c, r }: Ctx) {
+  pdf.freshPage();
+  pdf.setRunningTitle("Validity and compliance checklist");
+  pdf.mark("3. Validity and compliance checklist");
+  pdf.title(
+    "Validity and compliance checklist",
+    "What you told us, checked against the post-1 May 2026 rules. A red result should be fixed, or reviewed by a solicitor, before you serve. A clean result is not a guarantee of the court's decision.",
   );
-  pdf.kv("Order", order.orderId);
-  pdf.kv("Property", `${c.propertyAddress}, ${c.postcode}`);
-  pdf.spacer(8);
+  pdf.scoreBar(r.readinessScore, r.blockers.length, r.warnings.length);
 
-  pdf.sectionTitle("01", "Evidence checklist by ground");
+  let n = 0;
+  const next = () => `${++n}`;
+  if (r.blockers.length > 0) {
+    pdf.sectionTitle(next(), "Fix before serving", { mark: true });
+    for (const issue of r.blockers) pdf.noteBox(issue.title, `${issue.detail}${issue.fix ? `\n\nHow to fix: ${issue.fix}` : ""}`, "danger");
+  }
+  if (r.warnings.length > 0) {
+    pdf.sectionTitle(next(), "Check before serving", { mark: true });
+    for (const issue of r.warnings) pdf.noteBox(issue.title, `${issue.detail}${issue.fix ? `\n\nWhat to do: ${issue.fix}` : ""}`, "warn");
+  }
+
+  pdf.sectionTitle(next(), "Full checklist", { mark: true });
+  pdf.checklist(r.issues.map((issue) => ({ label: issue.title, status: statusFor(issue), detail: issue.detail })));
+
+  pdf.sectionTitle(next(), "Documents to have ready", { mark: true });
+  pdf.paragraph("Tick each one as you file it with this pack. The court will expect to see most of these if the tenant defends the claim.");
+  pdf.checkboxList([
+    { label: "Signed tenancy agreement, and any renewals or variations" },
+    ...(c.depositTaken ? [{ label: "Deposit protection certificate and prescribed information, with proof of when they were given" }] : []),
+    { label: "Energy Performance Certificate (EPC) and proof it was given" },
+    { label: "Current gas safety record (if there is a gas supply) and proof it was given" },
+    { label: "Electrical installation condition report (EICR) and proof it was given" },
+    ...(c.licensingRequired ? [{ label: "Property licence (HMO, additional or selective) and its conditions" }] : []),
+    { label: "Renters' Rights Act Information Sheet 2026 (existing tenancies) or the written statement of terms (tenancies from 1 May 2026), with proof of service" },
+    ...(r.arrears ? [{ label: "Rent statement from the start of the arrears to today, plus bank statements" }] : []),
+    { label: "Evidence for each ground (see the evidence checklist)" },
+    { label: "The signed Form 3A, a copy for each tenant, and proof of service (form N215 or your certificate)" },
+  ]);
+}
+
+function writeEvidence(pdf: PackPdf, { c, r }: Ctx) {
+  pdf.freshPage();
+  pdf.setRunningTitle("Evidence and service");
+  pdf.mark("4. Evidence, arrears schedule and service record");
+  pdf.title(
+    "Evidence, arrears schedule and service record",
+    "The notice starts the process; the evidence wins the case. Use these pages to gather the documents for each ground and to record how and when you served the notice.",
+  );
+
+  pdf.sectionTitle("1", "Evidence checklist by ground", { mark: true });
   for (const ground of r.selectedGrounds) {
     pdf.subheading(ground.name);
     pdf.small(ground.plain);
-    for (const item of ground.evidence) pdf.bullet(item);
-    pdf.spacer(4);
+    pdf.checkboxList(ground.evidence.map((label) => ({ label })));
+    if (ground.warning) pdf.small(`Note: ${ground.warning}`);
   }
-  if (r.selectedGrounds.length === 0) pdf.paragraph("No grounds selected.");
 
-  pdf.sectionTitle("02", "Rent arrears schedule");
-  pdf.paragraph(
-    "Complete this schedule for Grounds 8, 10 or 11. The court will expect the rent, the payment frequency and every missed payment to reconcile. Attach the rent statement and bank statements.",
-  );
-  const rows: string[][] = [];
-  for (let i = 0; i < 10; i++) rows.push(["", "", "", "", ""]);
-  pdf.table(["Rent due date", "Amount due", "Amount paid", "Balance", "Notes"], rows, [100, 85, 85, 80, 141]);
-  pdf.kv("Arrears at service", r.arrears ? formatMoney(r.arrears.amount) : "—", { strong: true });
-  pdf.kv("Ground 8 threshold", r.arrears ? `${formatMoney(r.arrears.required)} (${r.arrears.basis})` : "Not applicable");
-  pdf.small("Keep the schedule up to date: Ground 8 is assessed again at the hearing.");
+  if (r.arrears) {
+    pdf.sectionTitle("2", "Rent arrears schedule", { mark: true });
+    const due = rentDueDates(c.tenancyStartDate, c.rentFrequency, c.serviceDate, 12);
+    pdf.paragraph(
+      `The rent due dates below are worked out from the tenancy start date (${formatDate(c.tenancyStartDate)}) and the ${c.rentFrequency} rent of ${formatMoney(c.rentAmount)}, up to the service date. Fill in what was paid and the running balance from your bank statements. The final balance should match the arrears in your notice (${formatMoney(r.arrears.amount)}).`,
+    );
+    const rows = due.map((date) => [formatDate(date), formatMoney(c.rentAmount), "", "", ""]);
+    while (rows.length < 8) rows.push(["", "", "", "", ""]);
+    rows.push(["Total at service", "", "", formatMoney(r.arrears.amount), "Must match the notice"]);
+    pdf.table(["Rent due date", "Rent due", "Amount paid", "Balance owed", "Notes (date paid, method)"], rows, [100, 78, 82, 90, 145], {
+      rowHeightMin: 20,
+      boldLastRow: true,
+      align: ["left", "right", "right", "right", "left"],
+    });
+    if (r.selectedGrounds.some((g) => g.id === "8")) {
+      pdf.noteBox(
+        "Ground 8 is checked twice",
+        `The arrears must be at least ${formatMoney(calculateRentArrearsThreshold(c.rentAmount, c.rentFrequency))} (${r.arrears.basis}) on the day you serve AND on the day of the hearing. Leave out any Universal Credit housing payment the tenant is entitled to but has not yet received. Update this schedule the week before the hearing.`,
+        "warn",
+      );
+    }
+  }
 
-  pdf.sectionTitle("03", "Certificate of service");
+  pdf.sectionTitle(r.arrears ? "3" : "2", "Record of service", { mark: true });
   pdf.paragraph(
-    "Complete this certificate immediately after service. It is a record, not conclusive proof. Keep the original with the notice and any postal or delivery evidence.",
+    "GOV.UK guidance: keep a record of how and when the notice was served. You can fill in the court's certificate of service, form N215, or write 'served by [your name] on [the date]' on your copy of the notice. Use the record below as well, and keep it with the original notice.",
   );
-  pdf.paragraph(
-    `I, ${c.landlordName || "[your name]"}, of ${c.landlordAddress || "[your address]"} certify that on ____________________ I served the Section 8 notice dated ____________________ on the tenant(s) named below at ${c.propertyAddress}, ${c.postcode}.`,
-  );
-  pdf.spacer(6);
-  pdf.subheading("Tenant(s) served");
-  for (const tenant of c.tenantNames) pdf.bullet(tenant);
+  pdf.formField("", "Notice served on (tenant names)", c.tenantNames.join("\n"));
+  pdf.formField("", "Property", propertyLine(c));
   pdf.subheading("Method of service");
-  for (const method of ["Hand delivery to the tenant", "Hand delivery to the property (left in a prominent place)", "First-class post", "Recorded / signed-for post", "Email (only if the tenancy allows it or the tenant agreed in writing)"]) {
-    pdf.paragraph(`[  ] ${method}`);
-  }
-  pdf.subheading("Evidence held");
-  for (const evidence of ["Photograph of the notice at the property", "Postal receipt or tracking number", "Witness name and contact details", "Email sent and delivery headers", "Tenant acknowledgement"]) {
-    pdf.paragraph(`[  ] ${evidence}`);
-  }
-  pdf.spacer(8);
-  pdf.paragraph("Signed: ______________________________");
-  pdf.paragraph("Name: ______________________________");
-  pdf.paragraph("Date and time: ______________________________");
-  pdf.paragraph("Witness (if applicable): ______________________________");
-
+  pdf.checkboxList([
+    { label: "Handed to the tenant in person (most reliable)", checked: c.serviceMethod === "hand" },
+    { label: "Delivered to the property and put through the letterbox" },
+    { label: "Registered post to the property", checked: c.serviceMethod === "post" },
+    { label: "Email (only if the written tenancy agreement clearly allows it)", checked: c.serviceMethod === "email" },
+    { label: "A method set out in the tenancy agreement's service clause (state which)" },
+  ]);
+  pdf.subheading("Evidence kept");
+  pdf.checkboxList([
+    { label: "Photo or video of the notice being delivered, showing the door number" },
+    { label: "Registered post receipt and tracking reference" },
+    { label: "Witness name, address and phone number" },
+    { label: "Copy of the email sent, with time stamp and attachments" },
+    { label: "Completed form N215 certificate of service" },
+  ]);
+  pdf.spacer(4);
+  pdf.signatureBlock(["Date and time served", "Served by (print name)", "Signature", "Witness name and signature"]);
   pdf.noteBox(
     "Service is a common failure point",
-    "Serve every tenant named on the tenancy. Check the tenancy's service clause and the deemed-service rules. If you are unsure, use hand delivery with a witness or recorded post and keep the evidence.",
+    "Serve every tenant named on the tenancy agreement and give each a copy. Keep the original. If the tenancy agreement sets out how notices must be served, follow it. If in doubt, serve by hand with a witness.",
     "warn",
   );
-
-  return pdf.finish();
 }
 
-async function nextStepsPdf(order: OrderRecord, c: Section8Case, r: Section8Result): Promise<Uint8Array> {
-  const pdf = await PackPdf.create("Section 8 — Next steps and sources");
-  pdf.title("Next steps", 24);
-  pdf.paragraph(
-    "This is the process after the pack. It is general information, not legal advice. Court timescales vary and the tenant may defend the claim.",
-  );
-  pdf.kv("Order", order.orderId);
-  pdf.kv("Earliest court application", formatDate(r.earliestCourtDate), { strong: true });
-  pdf.kv("Notice valid until", formatDate(r.noticeValidUntil));
-  pdf.spacer(6);
+function writeNextSteps(pdf: PackPdf, { c, r }: Ctx) {
+  pdf.freshPage();
+  pdf.setRunningTitle("Next steps and sources");
+  pdf.mark("5. Next steps and sources");
+  pdf.title("Next steps", "What happens after you serve. General information, not legal advice. Court timescales vary and the tenant can defend the claim.");
 
-  pdf.sectionTitle("01", "What to do, in order");
-  const steps = [
-    "Download the current Form 3A from GOV.UK and check it is the version for private landlords in England.",
-    "Copy the statutory wording for each ground from the official legal-wording document, then add your facts from the completion sheet.",
-    "Complete every field, including every tenant's name, the property address, the earliest court date, your signature and the date.",
-    "Serve the notice on every tenant using a method the tenancy allows. Keep the evidence and complete the certificate of service.",
-    "Wait until the notice period ends. Do not change the locks, remove belongings or harass the tenant; that can be a criminal offence.",
-    "If the tenant has not left, apply to court for a possession order within 12 months of service. Attach the notice, proof of service and the evidence for each ground.",
+  pdf.sectionTitle("1", "Your timeline", { mark: true });
+  pdf.table(
+    ["When", "What to do"],
+    [
+      [`By ${formatDate(c.serviceDate)}`, "Copy the completion sheet onto the official Form 3A, sign it, and serve it on every tenant."],
+      [formatDate(r.effectiveServiceDate), "Service date used for the calculation. Complete your service record the same day."],
+      ["During the notice period", "Keep collecting evidence. Keep the rent statement up to date. Do not harass the tenant or try to force them out."],
+      [formatDate(r.earliestCourtDate), "Earliest date you can apply to the county court if the tenant has not left."],
+      [formatDate(r.noticeValidUntil), "Last date to start proceedings on this notice. After this, serve a fresh notice."],
+    ],
+    [130, 365],
+  );
+
+  pdf.sectionTitle("2", "Applying to court", { mark: true });
+  const steps: Array<[string, string]> = [
+    ["Check the notice period has ended", `Do not issue before ${formatDate(r.earliestCourtDate)}.`],
+    [
+      "Prepare the claim",
+      "Possession claims on Section 8 grounds use claim form N5 with particulars of claim form N119. Rent arrears claims can often be made online through Possession Claim Online. Check the current forms and court fee on GOV.UK.",
+    ],
+    ["Attach the evidence", "A copy of the notice, proof of service, the tenancy agreement, the rent statement and the evidence for each ground."],
+    ["Attend the hearing", "Bring an up-to-date rent statement. For Ground 8, the arrears must still meet the threshold on the day."],
+    [
+      "If an order is made",
+      "If the tenant does not leave by the date in the order, apply for a warrant of possession. Only court enforcement agents (bailiffs) can carry out an eviction.",
+    ],
   ];
-  steps.forEach((step, index) => pdf.numbered(index + 1, step));
-
-  pdf.sectionTitle("02", "If the tenant pays or disputes the arrears");
-  pdf.paragraph(
-    "Ground 8 is assessed at both service and the hearing. If the tenant pays enough to drop below three months' arrears before the hearing, the mandatory ground may fail. Grounds 10 and 11 are discretionary fallback grounds, but the judge will weigh reasonableness. Keep the rent statement current and consider advice before the hearing.",
-  );
-
-  pdf.sectionTitle("03", "If the notice is challenged");
-  pdf.paragraph(
-    "The tenant may argue that the form is wrong, a ground does not apply, the notice period is too short, the deposit was not protected, or the notice was not served. Keep every document and take advice early. An invalid notice usually means starting again with a fresh notice.",
-  );
+  steps.forEach(([title, detail], index) => pdf.numbered(index + 1, title, detail));
 
   pdf.noteBox(
-    "Illegal eviction warning",
-    "Do not change the locks, remove the tenant's belongings, cut off utilities or threaten the tenant to make them leave. Doing so can be a criminal offence and can expose you to claims and penalties. Use the court process.",
+    "Never evict without a court order",
+    "Do not change the locks, remove belongings, cut off utilities or pressure the tenant to leave. That can be a criminal offence and can lead to fines, rent repayment orders and compensation claims.",
     "danger",
   );
 
-  pdf.sectionTitle("04", "Sources to check");
-  for (const source of [
-    "GOV.UK — Assured tenancy forms (Form 3A and the legal wording): https://www.gov.uk/guidance/assured-tenancy-forms",
-    "GOV.UK — Renters' Rights Act: an overview for landlords: https://www.gov.uk/guidance/renters-rights-act-an-overview-for-landlords",
-    "GOV.UK — Tenancy agreements: written information for your tenant: https://www.gov.uk/guidance/tenancy-agreements-written-information-for-your-tenant",
-    "NRLA — Section 8 notices: a guide for landlords in England: https://www.nrla.org.uk/resources/ending-your-tenancy/section-8-notice",
-    "Legislation — Housing Act 1988, Schedule 2: https://www.legislation.gov.uk/ukpga/1988/50/schedule/2",
-  ]) {
-    pdf.bullet(source);
+  if (r.arrears) {
+    pdf.sectionTitle("3", "If the tenant pays or offers a payment plan", { mark: true });
+    pdf.paragraph(
+      "If the arrears drop below the Ground 8 threshold before the hearing, Ground 8 fails, but Grounds 10 and 11 can still be considered. On these discretionary grounds the judge decides whether possession is reasonable and may suspend the order on terms. Record every payment and keep the schedule current.",
+    );
   }
 
-  pdf.sectionTitle("05", "When to take legal advice");
+  pdf.sectionTitle(r.arrears ? "4" : "3", "When to take legal advice", { mark: true });
   for (const item of [
-    "You are unsure whether the tenancy is an assured tenancy.",
-    "The property is licensed, an HMO, or subject to enforcement action.",
-    "The tenant has made a repair complaint or the council has served a notice.",
-    "You are mixing Grounds 1, 1A or 4A with other grounds.",
-    "The tenant has a disability, is vulnerable, or has a representative.",
+    "You are unsure whether the tenancy is an assured tenancy, or it started before 1 May 2026 with unusual terms.",
+    "You rely on Grounds 2, 4A, 6, 6B, 7, 7A or 9, or you are combining owner, sale or student grounds with other grounds.",
+    "The tenant has made a repair complaint, the council is involved, or the property needs a licence it does not have.",
+    "The deposit was protected late, never protected, or the prescribed information is missing.",
+    "The tenant is vulnerable, has a disability, is in a Breathing Space, or has legal representation.",
     "The arrears are close to the Ground 8 threshold or the tenant is paying erratically.",
-    "You need to apply to court and are unsure about the claim form or fees.",
   ]) {
     pdf.bullet(item);
   }
 
-  pdf.noteBox(
-    "This pack is not a substitute for advice",
-    "PossessionPack prepares documents and checks your answers. It is not a law firm and does not provide legal advice. For a contested case, unusual facts, or a tenant who has legal representation, instruct a housing solicitor.",
-    "info",
+  pdf.sectionTitle(r.arrears ? "5" : "4", "Official sources", { mark: true });
+  for (const [label, url] of [
+    ["Assured tenancy forms: Form 3A, legal wording and landlord guidance", "gov.uk/guidance/assured-tenancy-forms"],
+    ["Renters' Rights Act: an overview for landlords", "gov.uk/guidance/renters-rights-act-an-overview-for-landlords"],
+    ["Repossessing your privately rented property on or after 1 May 2026", "gov.uk/guidance/renting-out-your-property-guidance-for-landlords-and-letting-agents/repossessing-your-privately-rented-property-on-or-after-1-may-2026"],
+    ["Certificate of service (form N215)", "gov.uk/government/publications/form-n215-certificate-of-service"],
+    ["Possession Claim Online", "gov.uk/possession-claim-online-recover-property"],
+    ["Housing Act 1988, Schedule 2 (grounds for possession)", "legislation.gov.uk/ukpga/1988/50/schedule/2"],
+  ]) {
+    pdf.bullet(`${label}: ${url}`);
+  }
+  pdf.spacer(6);
+  pdf.small(
+    `The ground wording in this pack is Crown copyright, reproduced from ${LEGAL_WORDING_SOURCE} under the Open Government Licence v3.0. Rules reviewed ${RULES_REVIEWED}. ${site.name} is a document preparation service, not a law firm, and does not give legal advice.`,
   );
+}
 
+// --------------------------------------------------------------------------
+
+function coverFor(ctx: Ctx, title: string, subtitle: string) {
+  const { order, c, r } = ctx;
+  return {
+    eyebrow: "Section 8 · Form 3A preparation",
+    title,
+    subtitle,
+    details: [
+      ["Prepared for", c.landlordName || order.email],
+      ["Property", propertyLine(c)],
+      ["Tenant(s)", c.tenantNames.join(", ")],
+      ["Grounds", r.selectedGrounds.map((g) => `Ground ${g.id}`).join(", ") || "None selected"],
+      ["Order", order.orderId],
+    ] as Array<[string, string]>,
+    keyDates: keyDates(c, r),
+    status: overallStatus(r),
+  };
+}
+
+async function single(ctx: Ctx, title: string, subtitle: string, write: (pdf: PackPdf, ctx: Ctx) => void, withCover: boolean) {
+  const pdf = await PackPdf.create(title, ctx.meta);
+  if (withCover) pdf.cover(coverFor(ctx, title, subtitle));
+  write(pdf, ctx);
   return pdf.finish();
 }
 
-export async function buildSection8Documents(
-  order: OrderRecord,
-  c: Section8Case,
-  r: Section8Result,
-): Promise<StoredDocument[]> {
-  const [summary, validity, evidence, nextSteps] = await Promise.all([
-    caseSummaryPdf(order, c, r),
-    validityPdf(order, c, r),
-    evidencePdf(order, c, r),
-    nextStepsPdf(order, c, r),
+async function completePack(ctx: Ctx) {
+  const pdf = await PackPdf.create("Complete pack", ctx.meta);
+  pdf.cover(
+    coverFor(
+      ctx,
+      "Section 8 notice pack",
+      "Everything in one file: case summary, Form 3A completion sheet with the official ground wording, validity checklist, evidence and service record, and next steps.",
+    ),
+  );
+  pdf.reserveContents();
+  writeOverview(pdf, ctx);
+  writeForm3aSheet(pdf, ctx);
+  writeValidity(pdf, ctx);
+  writeEvidence(pdf, ctx);
+  writeNextSteps(pdf, ctx);
+  return pdf.finish();
+}
+
+/** The combined pack on its own, optionally watermarked (used to build the public sample). */
+export async function buildSection8CompletePack(order: OrderRecord, c: Section8Case, r: Section8Result, watermark?: string): Promise<Uint8Array> {
+  return completePack({ order, c, r, meta: { ...docMeta(order), watermark } });
+}
+
+export async function buildSection8Documents(order: OrderRecord, c: Section8Case, r: Section8Result): Promise<StoredDocument[]> {
+  const ctx: Ctx = { order, c, r, meta: docMeta(order) };
+  const [complete, sheet, validity, evidence, nextSteps] = await Promise.all([
+    completePack(ctx),
+    single(
+      ctx,
+      "Form 3A completion sheet",
+      "Case summary and a question-by-question completion sheet for Form 3A, including the official legal wording for your grounds.",
+      (pdf, x) => {
+        writeOverview(pdf, x);
+        writeForm3aSheet(pdf, x);
+      },
+      true,
+    ),
+    single(ctx, "Validity checklist", "", writeValidity, false),
+    single(ctx, "Evidence and service", "", writeEvidence, false),
+    single(ctx, "Next steps", "", writeNextSteps, false),
   ]);
 
+  const pdf = (name: string, data: Uint8Array): StoredDocument => ({ name, contentType: "application/pdf", data: Buffer.from(data) });
   return [
-    {
-      name: "01-Section-8-Case-Summary-and-Form-3A-Completion-Sheet.pdf",
-      contentType: "application/pdf",
-      data: Buffer.from(summary),
-    },
-    {
-      name: "02-Validity-and-Compliance-Checklist.pdf",
-      contentType: "application/pdf",
-      data: Buffer.from(validity),
-    },
-    {
-      name: "03-Evidence-Arrears-Schedule-and-Certificate-of-Service.pdf",
-      contentType: "application/pdf",
-      data: Buffer.from(evidence),
-    },
-    {
-      name: "04-Next-Steps-and-Sources.pdf",
-      contentType: "application/pdf",
-      data: Buffer.from(nextSteps),
-    },
+    pdf("00-Complete-Section-8-Pack.pdf", complete),
+    pdf("01-Case-Summary-and-Form-3A-Completion-Sheet.pdf", sheet),
+    pdf("02-Validity-and-Compliance-Checklist.pdf", validity),
+    pdf("03-Evidence-Arrears-Schedule-and-Service-Record.pdf", evidence),
+    pdf("04-Next-Steps-and-Sources.pdf", nextSteps),
   ];
 }

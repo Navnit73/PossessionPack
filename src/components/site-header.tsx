@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { IconArrowRight, IconChevronDown, IconMenu } from "@/components/icons";
+import { IconArrowRight, IconChevronDown, IconMenu, BrandMark } from "@/components/icons";
 import { site } from "@/lib/site";
 
 const nav = [
@@ -20,13 +20,7 @@ export function SiteHeader() {
       </div>
       <div className="container-page flex items-center justify-between gap-4 py-3.5">
         <Link href="/" className="flex items-center gap-2.5" aria-label={`${site.name} home`}>
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-lime text-forest">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M6 3h9l4 4v14H6z" />
-              <path d="M14 3v5h5" />
-              <path d="M9 13h6M9 17h4" />
-            </svg>
-          </span>
+          <BrandMark className="h-9 w-9 shrink-0" />
           <span className="leading-none">
             <span className="display block text-[20px] font-semibold tracking-tight text-white">PossessionPack</span>
             <span className="mt-1 hidden text-[10px] font-bold uppercase tracking-[0.16em] text-white/70 sm:block">

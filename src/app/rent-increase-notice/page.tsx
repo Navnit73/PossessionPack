@@ -28,17 +28,17 @@ const faqs = [
   {
     question: "Can I increase rent in the first year?",
     answer:
-      "No. The new rent cannot start until at least 12 months after the tenancy started. If there was a previous increase, the 12 months run from that increase.",
+      "No. The first increase cannot start until 52 weeks after the tenancy began. Later increases need 52 weeks (sometimes 53) since the last increase. The new rent must also start on a rent day, at the beginning of a tenancy period.",
   },
   {
     question: "Can the tenant challenge the increase?",
     answer:
-      "Yes. The tenant can apply to the First-tier Tribunal if they believe the proposed rent is above the open market rent. The tribunal can determine the rent.",
+      "Yes. The tenant can refer the rent to the First-tier Tribunal before the proposed start date. The tribunal decides the open-market rent, but the tenant never has to pay more than the rent you proposed, and the new rent does not apply until the tribunal decides.",
   },
   {
     question: "Can I increase rent more than once a year?",
     answer:
-      "No. A landlord cannot increase the rent more than once in any 12-month period. A second notice in the same period is not enforceable.",
+      "No. Under Section 13 each increase must start at least 52 weeks after the previous one (53 weeks in some cases, see Note A3 on Form 4A). A notice proposing an earlier date is invalid.",
   },
 ];
 
@@ -101,8 +101,8 @@ export default function RentIncreasePage() {
               <div className="mt-5 space-y-3">
                 {[
                   "At least 2 months after service",
-                  "At least 12 months after the tenancy started",
-                  "At least 12 months since the last increase",
+                  "52 weeks after the tenancy began (first increase)",
+                  "52 weeks since the last increase, on a rent day",
                 ].map((item) => (
                   <p key={item} className="flex items-start gap-2 text-sm text-ink/85">
                     <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
@@ -125,13 +125,14 @@ export default function RentIncreasePage() {
             <h2>What the law requires</h2>
             <p>
               A Section 13 notice must be on Form 4A. It proposes a new rent and a date the new rent starts. The tenant
-              must get at least two months&apos; notice. The rent cannot be increased in the first 12 months of the
-              tenancy, and not more than once in any 12-month period.
+              must get at least two months&apos; notice. The first increase cannot start until 52 weeks after the
+              tenancy began, later increases need 52 weeks (sometimes 53) since the last one, and the new rent must
+              start at the beginning of a tenancy period (a rent day).
             </p>
             <p>
-              The tenant can challenge the proposed rent at the First-tier Tribunal if they believe it is above the open
-              market rent. The tribunal can determine the rent. Keep evidence of comparable rents, especially for a
-              larger increase.
+              The tenant can refer the proposed rent to the First-tier Tribunal before the start date. The tribunal
+              decides the open-market rent, but the tenant will not pay more than you proposed and the new rent does
+              not apply until the tribunal decides. Keep evidence of comparable rents, especially for a larger increase.
             </p>
 
             <h2>The three date rules in practice</h2>
@@ -149,12 +150,12 @@ export default function RentIncreasePage() {
                     <td className="px-4 py-3 text-muted">Service date + 2 months</td>
                   </tr>
                   <tr className="border-t border-line">
-                    <td className="px-4 py-3 font-semibold text-ink">First 12 months</td>
-                    <td className="px-4 py-3 text-muted">Tenancy start + 12 months</td>
+                    <td className="px-4 py-3 font-semibold text-ink">First increase</td>
+                    <td className="px-4 py-3 text-muted">Tenancy start + 52 weeks</td>
                   </tr>
                   <tr className="border-t border-line">
-                    <td className="px-4 py-3 font-semibold text-ink">Once every 12 months</td>
-                    <td className="px-4 py-3 text-muted">Last increase + 12 months</td>
+                    <td className="px-4 py-3 font-semibold text-ink">Later increases</td>
+                    <td className="px-4 py-3 text-muted">Last increase + 52 weeks (53 in some cases), then the next rent day</td>
                   </tr>
                 </tbody>
               </table>

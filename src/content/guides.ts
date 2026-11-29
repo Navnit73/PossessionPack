@@ -55,8 +55,8 @@ export const guides: Guide[] = [
       {
         heading: "The methods that are normally safe",
         paragraphs: [
-          "Check the tenancy agreement first. Many agreements set out an agreed service method, such as first-class post or hand delivery. If the agreement says email is acceptable, keep the clause and the email evidence. If it does not, email is riskier.",
-          "Hand delivery and first-class post are the most common methods. Recorded or signed-for post gives you a tracking record, but a tenant can refuse delivery. Hand delivery with a witness avoids that problem but needs a clear record of the date, time and place.",
+          "Check the tenancy agreement first. Many agreements set out an agreed service method, such as post or hand delivery. If the agreement says email is acceptable, keep the clause and the email evidence. If it does not, email is riskier.",
+          "GOV.UK guidance lists three methods where the agreement is silent: hand it to the tenant in person, deliver it to the property, or send it by registered post. Recorded or signed-for post gives you a tracking record, but a tenant can refuse delivery. Hand delivery with a witness avoids that problem but needs a clear record of the date, time and place.",
         ],
         table: {
           headers: ["Method", "Evidence to keep", "Watch out for"],
@@ -325,14 +325,14 @@ export const guides: Guide[] = [
       {
         heading: "The three date rules",
         paragraphs: [
-          "A Section 13 increase has to satisfy three timing rules. Miss one and the increase may not be enforceable. The new rent cannot start until all three are satisfied.",
+          "Form 4A Note A sets three requirements for the start date: two months' notice, the 52-week rules, and a start at the beginning of a tenancy period (a rent day). Miss one and the notice is invalid.",
         ],
         table: {
           headers: ["Rule", "What it means", "How to check"],
           rows: [
             ["At least 2 months' notice", "Serve Form 4A at least two months before the new rent starts", "Service date + 2 months"],
-            ["Not in the first 12 months", "No increase until 12 months after the tenancy started", "Tenancy start + 12 months"],
-            ["Once every 12 months", "No more than one increase in any 12-month period", "Last increase date + 12 months"],
+            ["Not in the first 52 weeks", "The first increase cannot start until 52 weeks after the tenancy began", "Tenancy start + 52 weeks"],
+            ["52 weeks between increases", "Each increase must start at least 52 weeks after the last (53 in some cases), on a rent day", "Last increase + 52 weeks, then the next rent day"],
           ],
         },
         callout: {
@@ -352,14 +352,14 @@ export const guides: Guide[] = [
         heading: "The tenant's right to challenge",
         paragraphs: [
           "The tenant can apply to the First-tier Tribunal to challenge the proposed rent if they believe it is above the open market rent. The tribunal can determine the rent. This is why evidence of comparable rents matters, especially for a large increase.",
-          "A challenge does not automatically stop the increase, but it can change the amount. Take advice if the tenant disputes the rent or the property is unusual.",
+          "If the tenant refers the rent to the tribunal before the start date, they do not pay the new rent until the tribunal decides, and they never pay more than you proposed. The decided rent applies from the date of the decision, not earlier. Take advice if the tenant disputes the rent or the property is unusual.",
         ],
       },
       {
         heading: "Worked example",
         paragraphs: [
           "A tenancy started on 1 August 2025 at £1,000 per month. The landlord last increased the rent on 1 August 2026 to £1,050. The landlord wants to increase again.",
-          "The earliest date for the next increase is 1 August 2027 (12 months after the last increase). If the landlord serves Form 4A on 1 June 2027, the two-month notice period ends on 1 August 2027, so the new rent can start on 1 August 2027. Serving on 15 June 2027 would push the earliest start to 15 August 2027.",
+          "52 weeks after the last increase is 31 July 2027, and the next rent day is 1 August 2027. If the landlord serves Form 4A on 1 June 2027, two months' notice also ends on 1 August 2027, so the new rent can start on 1 August 2027. Serving on 15 June 2027 would make the two-month date 15 August 2027; that is not a rent day, so the new rent could not start until 1 September 2027.",
         ],
       },
       {
@@ -406,7 +406,7 @@ export const guides: Guide[] = [
       {
         question: "Can I increase rent in the first year of a tenancy?",
         answer:
-          "No. A Section 13 increase cannot take effect in the first 12 months of the tenancy. The earliest start date is 12 months after the tenancy started.",
+          "No. The first Section 13 increase cannot start until 52 weeks after the tenancy began, and it must start on a rent day.",
       },
       {
         question: "How much notice do I need to give?",
@@ -416,7 +416,7 @@ export const guides: Guide[] = [
       {
         question: "Can I increase rent more than once a year?",
         answer:
-          "No. A landlord cannot increase the rent more than once in any 12-month period. The 12 months run from the last increase, or from the start of the tenancy if there has been no increase.",
+          "No. Each increase must start at least 52 weeks after the previous one (53 in some cases, see Note A3 on Form 4A), and on a rent day. If there has been no increase, the 52 weeks run from the start of the tenancy.",
       },
       {
         question: "Can the tenant challenge the increase?",
@@ -474,7 +474,7 @@ export const guides: Guide[] = [
           "Use Form 4A and the Section 13 process.",
           "Give at least two months' notice.",
           "Do not increase the rent in the first 12 months.",
-          "Do not increase more than once in any 12-month period.",
+          "Leave at least 52 weeks between increases, and start the new rent on a rent day.",
           "The tenant can challenge the increase at the First-tier Tribunal.",
         ],
       },
@@ -692,7 +692,7 @@ export const guides: Guide[] = [
           "England: the property is in England and the tenancy is an assured tenancy.",
           "Form: you are using the current Form 3A, not Form 3 or an old version.",
           "Ground: at least one ground applies on the facts.",
-          "First 12 months: Grounds 1 and 1A are not being used in the first 12 months.",
+          "First year: for Grounds 1 and 1A, the date at question 2.1 is on or after the tenancy's first anniversary.",
           "Notice period: you are giving the longest period of the grounds used.",
           "Tenant names: every tenant is named exactly as on the agreement.",
           "Particulars: the facts, dates and amounts are specific.",
@@ -706,7 +706,7 @@ export const guides: Guide[] = [
       {
         heading: "Why the deposit check matters",
         paragraphs: [
-          "If a tenancy deposit was taken, the court will normally require it to be protected in a government-approved scheme and the prescribed information to have been given. If not, a possession order can be refused. Check the deposit before you spend time on the notice.",
+          "If a tenancy deposit was taken, it must be protected in a government-approved scheme and the prescribed information given. Since 1 May 2026, until that is done (or the deposit is returned), the court cannot make a possession order on any ground except 7A and 14. Check the deposit before you spend time on the notice.",
         ],
       },
       {
@@ -770,7 +770,7 @@ export const guides: Guide[] = [
       {
         question: "Is a Section 8 notice invalid if the deposit is not protected?",
         answer:
-          "A court will not normally make a possession order if the deposit requirements have not been met. There are limited exceptions, so take advice if the deposit was not protected.",
+          "Since 1 May 2026 the court cannot make a possession order on any ground except the antisocial behaviour grounds (7A and 14) while the deposit is unprotected or the prescribed information has not been given. Protect it, or return it, before serving, and take advice if it was never protected.",
       },
       {
         question: "Do I need to give the Information Sheet before serving Section 8?",

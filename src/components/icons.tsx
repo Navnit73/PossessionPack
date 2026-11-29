@@ -204,3 +204,26 @@ export function IconRefresh(props: IconProps) {
     </Base>
   );
 }
+
+/**
+ * The PossessionPack mark: a house with a check. "inverse" (lime tile) is for dark
+ * surfaces such as the header and footer; "tile" (forest) matches the favicon.
+ */
+export function BrandMark({ className = "h-9 w-9", variant = "inverse" }: { className?: string; variant?: "inverse" | "tile" }) {
+  const tile = variant === "tile" ? "#143d2e" : "#c9f27a";
+  const house = variant === "tile" ? "#c9f27a" : "#143d2e";
+  const check = variant === "tile" ? "#143d2e" : "#c9f27a";
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true" focusable="false">
+      <rect width="64" height="64" rx="15" fill={tile} />
+      <path
+        d="M32 11.5 52.5 28.2V49a4.5 4.5 0 0 1-4.5 4.5H16A4.5 4.5 0 0 1 11.5 49V28.2Z"
+        fill={house}
+        stroke={house}
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <path d="M21.5 38.5 28.5 45.5 42.5 31.5" fill="none" stroke={check} strokeWidth="6.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

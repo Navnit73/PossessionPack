@@ -41,17 +41,23 @@ The table below is the rules-engine input. It reflects the NRLA's October 2026 g
 | 7 | Death of the tenant | Mandatory | 2 months |
 | 7A | Serious antisocial or criminal behaviour | Mandatory | Immediate |
 | 8 | At least 3 months' rent arrears (13 weeks if weekly/fortnightly), at notice **and** at hearing | Mandatory | 4 weeks |
-| 9 | Suitable alternative accommodation | Mandatory | 2 months |
+| 9 | Suitable alternative accommodation | Discretionary | 2 months |
 | 10 | Some rent unpaid | Discretionary | 4 weeks |
 | 11 | Persistent late rent payment | Discretionary | 4 weeks |
 | 12 | Breach of tenancy (not rent) | Discretionary | 2 weeks |
 | 13 | Deterioration of the property | Discretionary | 2 weeks |
 | 14 | Nuisance, annoyance or criminal use | Discretionary | Immediate |
-| 15 | False statement to obtain the tenancy | Discretionary | 2 weeks |
+| 15 | Deterioration of furniture | Discretionary | 2 weeks |
+| 17 | False statement to obtain the tenancy | Discretionary | 2 weeks |
 
 Key rules:
 - If more than one ground is used, the **longest** notice period applies to the whole notice.
-- Exception: if Ground 7A or Ground 14 is included, court proceedings may begin immediately after service.
+- Exception: if Ground 7A or Ground 14 is included, court proceedings may begin immediately after service, even if other grounds are also used (GOV.UK Form 3A landlord guidance). For 7A the court cannot make an order until 14 days have passed.
+- Grounds 1–8 are mandatory; Grounds 9–18 are discretionary (GOV.UK Form 3A landlord guidance). **Correction (29 Nov 2026 audit):** Ground 9 was previously listed as mandatory and Ground 15 as "false statement"; Ground 15 is deterioration of furniture and the false-statement ground is Ground 17.
+- Question 2.1 must be the day after the notice period ends; the period begins on the day of service. GOV.UK example: Grounds 8 and 7 served 1 June 2026 → apply from 1 August 2026.
+- Ground 8 ignores Universal Credit housing payments the tenant is entitled to but has not yet received.
+- Ground 4A: relevant date must fall between 1 June and 30 September; tenancy entered into no more than 6 months before the tenant was entitled to possession; written statement given before the tenancy.
+- Ground 7: proceedings must begin within 12 months of the death (or of the landlord becoming aware, if the court directs).
 - Grounds 1 and 1A cannot be used to obtain possession in the first 12 months of a tenancy.
 - Grounds 1 and 1A also carry re-letting restrictions: the property cannot be re-let for 12 months after the notice expires.
 - A Section 8 notice can be used to start court proceedings for up to **12 months** from service.
@@ -69,7 +75,8 @@ These are the checks that turn a template into a useful product. Each should be 
 6. **Tenant names** — every tenant named on the tenancy is named on the notice, using the legal name on the agreement.
 7. **Property address** — full address, including postcode.
 8. **Particulars** — facts are specific: rent amount, payment frequency, dates missed, amount owed, breach details.
-9. **Deposit** — protected in a government-approved scheme and prescribed information given within 30 days; or deposit returned/agreed deductions; or court determination. A failure can block a possession order.
+9. **Deposit** — protected in a government-approved scheme and prescribed information given within 30 days; or deposit returned. From 1 May 2026 the court cannot make a possession order on any ground **except 7A and 14** while this is outstanding (Housing Act 2004 s.215 as amended by RRA 2025 s.26).
+9a. **Breathing Space** — if notified that the tenant is in a Debt Respite Scheme breathing space, do not serve on Grounds 8, 10 or 11 (GOV.UK Form 3A guidance).
 10. **EPC** — valid EPC given to the tenant.
 11. **Gas safety** — current CP12 given to the tenant (where there is a gas installation).
 12. **EICR** — electrical installation condition report given to the tenant (every 5 years).
@@ -90,7 +97,7 @@ Sources:
 ### 2.4 Service and evidence
 
 - Serve on **every** tenant named on the tenancy.
-- Use a method permitted by the tenancy agreement (hand delivery, first-class post, or email where agreed).
+- Use a method in the written tenancy agreement; otherwise GOV.UK lists: in person (most reliable), delivery to the property, or **registered post**. Email only if the written agreement clearly allows it. Record service on form N215 or by endorsing the copy.
 - Record the date, time, method, recipient, and keep evidence: photo of the letter through the door, postal receipt, tracking, witness details, email headers.
 - Deemed service can differ from actual service. The product should ask for the **date served** and show the calculation, with a warning to check the tenancy's service clause and deemed-service rules.
 - The product should generate a **certificate of service** template, not claim it is conclusive proof.
@@ -107,9 +114,12 @@ Sources:
 Rules:
 - A landlord in England must use **Form 4A** ("Landlord's notice proposing a new rent for assured tenancies in the private sector").
 - Give at least **2 months' notice**.
-- Rent cannot be increased more than **once a year**.
-- Rent cannot be increased in the **first 12 months** of a tenancy.
-- The new rent start date must be at least 12 months after the tenancy start or the last increase took effect.
+- **Form 4A Note A (May 2026)**, verbatim requirements:
+  - A2: served at least two months before the new rent starts.
+  - A3: the first increase cannot start until **52 weeks** after the tenancy began; later increases need 52 weeks since the previous increase, or **53 weeks** if 52 would put the date more than 6 days before the anniversary of the first increase after 11 February 2003 (question 4.4).
+  - A4: the new rent must start **at the beginning of a tenancy period** (e.g. a monthly tenancy from the 20th → the 20th).
+- Tribunal: the application must be received before the start date; the tenant never pays more than proposed and does not pay the new rent until the decision.
+- Service: agreed method in the written tenancy, else in person, left at the address, or registered post.
 - The tenant can challenge the proposed increase at the **First-tier Tribunal** if it is above the open market rent.
 - The notice must be served on every tenant.
 
