@@ -4,29 +4,29 @@
 
 ## 1. Market size and timing
 
-| Metric | Figure | Source / confidence |
-|---|---|---|
-| Private landlords in the UK | ~2.3 million | Industry estimate (Manage My Properties / PRS data) — medium confidence; England is the largest market |
-| Privately rented homes | ~4.6 million | Same industry estimate — medium confidence |
-| Letting agents / branches | ~20,000 | Industry estimate — low/medium confidence |
-| Section 21 abolished | 1 May 2026 | GOV.UK — high confidence |
-| Typical solicitor fee to issue a Section 8 notice | £300–£399 + VAT | Attwells / TLA / Expert Landlord Solicitors — high confidence |
-| Typical total eviction cost | ~£3,000 including court fees and bailiffs | TLA / Landlord Zone — medium confidence |
-| Court claim fee | £404 | HMCTS via TLA — high confidence |
-| Bailiff fee | £148 | HMCTS via TLA — high confidence |
-| Civil penalty for invalid notice / ground misuse | up to £7,000; up to £40,000 for serious cases | NRLA, Oct 2026 — high confidence |
+| Metric                                            | Figure                                        | Source / confidence                                                                                    |
+| ------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Private landlords in the UK                       | ~2.3 million                                  | Industry estimate (Manage My Properties / PRS data) — medium confidence; England is the largest market |
+| Privately rented homes                            | ~4.6 million                                  | Same industry estimate — medium confidence                                                             |
+| Letting agents / branches                         | ~20,000                                       | Industry estimate — low/medium confidence                                                              |
+| Section 21 abolished                              | 1 May 2026                                    | GOV.UK — high confidence                                                                               |
+| Typical solicitor fee to issue a Section 8 notice | £300–£399 + VAT                               | Attwells / TLA / Expert Landlord Solicitors — high confidence                                          |
+| Typical total eviction cost                       | ~£3,000 including court fees and bailiffs     | TLA / Landlord Zone — medium confidence                                                                |
+| Court claim fee                                   | £404                                          | HMCTS via TLA — high confidence                                                                        |
+| Bailiff fee                                       | £148                                          | HMCTS via TLA — high confidence                                                                        |
+| Civil penalty for invalid notice / ground misuse  | up to £7,000; up to £40,000 for serious cases | NRLA, Oct 2026 — high confidence                                                                       |
 
 The trigger is unusually strong: a legal change that affects every private landlord in England, a new prescribed form, a new rent-increase form, new information duties, and a large group of landlords who have never had to use Section 8 before.
 
-## 2. Buyer segments
+## 2. Buyer segmentss
 
-| Segment | Size / profile | Pain | Willingness to pay |
-|---|---|---|---|
-| **Self-managing landlord with arrears** | 1–3 properties; no agent; urgent | Tenant owes rent; needs a valid notice this week; does not want a £300 solicitor bill | High — £39 is an easy yes against £3,000 eviction cost |
-| **Small portfolio landlord** | 2–10 properties; uses spreadsheets or cheap software | Has to serve notices occasionally; wants a repeatable, correct process; may also need Form 4A | Medium–high — £39 per pack or £59 bundle |
-| **Landlord selling / moving in** | Any size; planned possession | Ground 1/1A rules, 4-month notice, first-12-months ban, re-letting restriction | High — planned, less price-sensitive |
-| **Letting agent** | ~20k branches; handles possession for clients | Needs a white-label pack and audit trail; cannot afford invalid notices | High — but longer sales cycle |
-| **Accidental landlord / first-time evictor** | 1 property; emotionally stressed | Does not know the forms changed; worried about doing it wrong | Medium — needs education and reassurance |
+| Segment                                      | Size / profile                                       | Pain                                                                                          | Willingness to pay                                     |
+| -------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Self-managing landlord with arrears**      | 1–3 properties; no agent; urgent                     | Tenant owes rent; needs a valid notice this week; does not want a £300 solicitor bill         | High — £39 is an easy yes against £3,000 eviction cost |
+| **Small portfolio landlord**                 | 2–10 properties; uses spreadsheets or cheap software | Has to serve notices occasionally; wants a repeatable, correct process; may also need Form 4A | Medium–high — £39 per pack or £59 bundle               |
+| **Landlord selling / moving in**             | Any size; planned possession                         | Ground 1/1A rules, 4-month notice, first-12-months ban, re-letting restriction                | High — planned, less price-sensitive                   |
+| **Letting agent**                            | ~20k branches; handles possession for clients        | Needs a white-label pack and audit trail; cannot afford invalid notices                       | High — but longer sales cycle                          |
+| **Accidental landlord / first-time evictor** | 1 property; emotionally stressed                     | Does not know the forms changed; worried about doing it wrong                                 | Medium — needs education and reassurance               |
 
 The first two segments are the beachhead. They search with urgent, specific intent and can pay by card immediately.
 
@@ -44,16 +44,16 @@ We do not claim exact monthly volumes. Google Trends is blocked without an Ads a
 
 ## 4. Willingness to pay: the price ladder
 
-| Alternative | Price | What the buyer gets | Gap |
-|---|---|---|---|
-| Free GOV.UK Form 3A | £0 | Blank prescribed form + guidance | No validity check, no date calculation, no evidence pack |
-| Free template site | £0 | Static PDF/Word, often stale | High risk of invalid notice; no service proof |
-| Bracton possession pack | £59 one-time | Four Section 8 ground notices, PDF + Word, solicitor-drafted | Template pack, not a guided validity/evidence workflow |
-| Bracton single document | £29–£49 | One document | Same |
-| Bracton membership | £29/mo | All documents, updates | Subscription; overkill for a one-off eviction |
-| CourtPilot | £97 | Court claim toolkit | Post-notice, not the notice itself |
-| Solicitor | £300–£650 per notice | Drafting + advice | Expensive, slower, but trusted |
-| **Our Section 8 pack** | **£39** | Guided wizard, validity check, date calculation, Form 3A completion sheet, certificate of service, evidence checklist | Clear middle ground |
+| Alternative             | Price                | What the buyer gets                                                                                                   | Gap                                                      |
+| ----------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Free GOV.UK Form 3A     | £0                   | Blank prescribed form + guidance                                                                                      | No validity check, no date calculation, no evidence pack |
+| Free template site      | £0                   | Static PDF/Word, often stale                                                                                          | High risk of invalid notice; no service proof            |
+| Bracton possession pack | £59 one-time         | Four Section 8 ground notices, PDF + Word, solicitor-drafted                                                          | Template pack, not a guided validity/evidence workflow   |
+| Bracton single document | £29–£49              | One document                                                                                                          | Same                                                     |
+| Bracton membership      | £29/mo               | All documents, updates                                                                                                | Subscription; overkill for a one-off eviction            |
+| CourtPilot              | £97                  | Court claim toolkit                                                                                                   | Post-notice, not the notice itself                       |
+| Solicitor               | £300–£650 per notice | Drafting + advice                                                                                                     | Expensive, slower, but trusted                           |
+| **Our Section 8 pack**  | **£39**              | Guided wizard, validity check, date calculation, Form 3A completion sheet, certificate of service, evidence checklist | Clear middle ground                                      |
 
 The £39 price is deliberately below Bracton's £59 bundle and far below a solicitor, while offering more **process certainty** than a template.
 
