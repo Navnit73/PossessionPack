@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getOrderByAccessToken, setProviderOrderId } from "@/lib/store";
-import { createDodoCheckoutSession, dodoConfigured, mockPayments } from "@/lib/payments/dodo";
+import { getOrderByAccessToken, markPaid, setProviderOrderId } from "@/lib/store";
+import { createDodoCheckoutSession, dodoConfigured, mockPayments, retrieveDodoCheckoutSession } from "@/lib/payments/dodo";
+import { fulfilOrder } from "@/lib/fulfilment";
+import { sendReceipt } from "@/lib/email";
+import { formatPrice, getProduct } from "@/lib/products";
 import { absoluteUrl } from "@/lib/site";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
@@ -33,12 +36,49 @@ export async function POST(request: Request) {
   if (order.status === "paid") {
     return NextResponse.json({ alreadyPaid: true, downloadToken: order.downloadToken });
   }
+  if (order.status === "refunded") {
+    return NextResponse.json({ error: "This order has been refunded. Start a new order to continue." }, { status: 400 });
+  }
 
   if (mockPayments() || !dodoConfigured(order.product)) {
     return NextResponse.json(
       { error: "The payment provider is not configured. Please contact support." },
       { status: 400 },
     );
+  }
+
+  // Prevent double-charging if a previous checkout session for this order already succeeded
+  if (order.providerOrderId) {
+    try {
+      const existingSession = await retrieveDodoCheckoutSession(order.providerOrderId);
+      if (existingSession.payment_status === "succeeded") {
+        const paid = await markPaid({
+          orderId: order.orderId,
+          providerPaymentId: existingSession.payment_id ?? order.providerOrderId,
+          provider: "dodo",
+        });
+        if (paid) {
+          try {
+            await fulfilOrder(paid.order);
+          } catch (error) {
+            console.error("Pack generation failed on existing paid session", error);
+          }
+          if (paid.justPaid) {
+            const product = getProduct(paid.order.product);
+            void sendReceipt({
+              to: paid.order.email,
+              orderId: paid.order.orderId,
+              productName: product.name,
+              amount: formatPrice(paid.order.amount),
+              downloadUrl: absoluteUrl(`/order/${paid.order.downloadToken}`),
+            });
+          }
+          return NextResponse.json({ alreadyPaid: true, downloadToken: paid.order.downloadToken });
+        }
+      }
+    } catch {
+      // Previous session may have expired; continue to create a fresh checkout session
+    }
   }
 
   const landlordName =

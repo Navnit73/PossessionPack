@@ -10,8 +10,11 @@ export const metadata: Metadata = {
 
 export default function BuildRentIncreasePage() {
   return (
-    <section className="container-page py-8 sm:py-12">
-      <Breadcrumbs items={[{ label: "Rent increase", href: "/rent-increase-notice" }, { label: "Build your pack" }]} />
+    <section className="container-page py-5 sm:py-7">
+      <Breadcrumbs
+        className="mb-4"
+        items={[{ label: "Rent increase", href: "/rent-increase-notice" }, { label: "Build your pack" }]}
+      />
       <RentIncreaseWizard />
     </section>
   );

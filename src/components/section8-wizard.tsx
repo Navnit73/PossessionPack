@@ -4,10 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  IconAlert,
   IconArrowRight,
   IconCheck,
-  IconFile,
   IconInfo,
   IconLock,
   IconShield,
@@ -20,7 +18,7 @@ import {
   formatMoney,
   type Section8Case,
 } from "@/lib/legal/section8";
-import { formatDate, todayISO } from "@/lib/utils";
+import { formatDate, isValidEmail, todayISO } from "@/lib/utils";
 import { products } from "@/lib/products";
 
 const steps = ["Tenancy", "Ground", "Compliance", "Service & review"];
@@ -29,6 +27,106 @@ const commonIds: GroundId[] = ["8", "10", "11", "1", "1A", "12", "14"];
 const commonGrounds = grounds.filter((ground) => commonIds.includes(ground.id));
 
 type Errors = Record<string, string>;
+
+const STEP0_FIELDS = new Set([
+  "landlordName",
+  "landlordAddress",
+  "landlordPhone",
+  "landlordEmail",
+  "signatoryCapacity",
+  "propertyAddress",
+  "postcode",
+  "tenantNames",
+  "tenancyStartDate",
+  "rentAmount",
+  "rentFrequency",
+  "propertyInEngland",
+  "tenancyType",
+]);
+
+function stepForErrorKey(key: string): number {
+  if (STEP0_FIELDS.has(key) || key.startsWith("tenantNames.")) return 0;
+  if (key === "grounds" || key.startsWith("ground-") || key.startsWith("grounds.") || key === "asbEvidence") return 1;
+  return 3;
+}
+
+function elementIdForErrorKey(key: string): string {
+  if (key === "tenantNames" || key.startsWith("tenantNames.")) return "tenant-0";
+  if (key === "grounds") return "grounds-section";
+  return key;
+}
+
+function computeStepErrors(
+  current: number,
+  c: Section8Case,
+  email: string,
+  consent: boolean,
+): Errors {
+  const e: Errors = {};
+  if (current === 0) {
+    if (c.landlordName.trim().length < 2) e.landlordName = "Enter your name (or the agent's name).";
+    if (c.landlordAddress.trim().length < 5) e.landlordAddress = "Enter your correspondence address.";
+    if (c.landlordEmail.trim() && !isValidEmail(c.landlordEmail)) {
+      e.landlordEmail = "Enter a valid email address, or leave blank.";
+    }
+    if (c.propertyAddress.trim().length < 5) e.propertyAddress = "Enter the property address.";
+    const pc = c.postcode.trim();
+    if (pc.length < 5 || pc.length > 12) e.postcode = "Enter a valid UK postcode (5–12 characters).";
+    const validTenants = c.tenantNames.filter((name) => name.trim().length >= 2);
+    const shortTenant = c.tenantNames.some((name) => name.trim().length === 1);
+    if (validTenants.length === 0) {
+      e.tenantNames = "Add at least one tenant (full name, 2+ characters).";
+    } else if (shortTenant) {
+      e.tenantNames = "Each tenant name must be at least 2 characters (or remove the blank row).";
+    }
+    if (!c.tenancyStartDate) e.tenancyStartDate = "Enter the tenancy start date.";
+    if (!(c.rentAmount > 0) || c.rentAmount > 1_000_000) e.rentAmount = "Enter the rent amount.";
+    if (!c.propertyInEngland) e.propertyInEngland = "This product is England only.";
+    if (c.tenancyType !== "assured") e.tenancyType = "Section 8 applies to assured tenancies.";
+  }
+  if (current === 1) {
+    if (c.grounds.length === 0) e.grounds = "Choose at least one ground.";
+    for (const ground of c.grounds) {
+      if (ground.particulars.trim().length < 20) {
+        e[`ground-${ground.id}`] = "Add at least a sentence of specific facts (20+ characters).";
+      }
+      if (ground.arrearsAmount !== undefined && (Number.isNaN(ground.arrearsAmount) || ground.arrearsAmount < 0)) {
+        e[`ground-${ground.id}-arrears`] = "Enter a valid arrears amount.";
+      }
+    }
+  }
+  if (current === 3) {
+    if (!c.serviceDate) e.serviceDate = "Enter the service date.";
+    if (!isValidEmail(email)) e.email = "Enter a valid email address.";
+    if (!consent) e.consent = "You must agree to the terms and immediate download.";
+  }
+  return e;
+}
+
+function normaliseServerErrors(raw: Errors, c: Section8Case): Errors {
+  const mapped: Errors = {};
+  for (const [rawKey, message] of Object.entries(raw)) {
+    const key = rawKey.replace(/^caseData\./, "");
+    if (key.startsWith("tenantNames.")) {
+      mapped.tenantNames = message;
+      continue;
+    }
+    const groundMatch = /^grounds\.(\d+)(?:\.(particulars|arrearsAmount))?$/.exec(key);
+    if (groundMatch) {
+      const idx = Number(groundMatch[1]);
+      const field = groundMatch[2];
+      const groundId = c.grounds[idx]?.id;
+      if (groundId) {
+        mapped[field === "arrearsAmount" ? `ground-${groundId}-arrears` : `ground-${groundId}`] = message;
+      } else {
+        mapped.grounds = message;
+      }
+      continue;
+    }
+    mapped[key] = message;
+  }
+  return mapped;
+}
 
 export function Section8Wizard() {
   const router = useRouter();
@@ -40,16 +138,27 @@ export function Section8Wizard() {
   const [marketing, setMarketing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [returnToPayment, setReturnToPayment] = useState(false);
+  const [highestStep, setHighestStep] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as { case?: Section8Case; email?: string; step?: number };
+        const parsed = JSON.parse(raw) as {
+          case?: Section8Case;
+          email?: string;
+          step?: number;
+          highestStep?: number;
+        };
         if (parsed.case) setC({ ...emptySection8Case(), ...parsed.case });
         if (parsed.email) setEmail(parsed.email);
-        if (typeof parsed.step === "number") setStep(Math.min(3, Math.max(0, parsed.step)));
+        if (typeof parsed.step === "number") {
+          const clamped = Math.min(3, Math.max(0, parsed.step));
+          setStep(clamped);
+          setHighestStep(typeof parsed.highestStep === "number" ? Math.max(clamped, Math.min(3, parsed.highestStep)) : clamped);
+        }
       }
     } catch {
       // ignore corrupt draft
@@ -60,27 +169,62 @@ export function Section8Wizard() {
   useEffect(() => {
     if (!hydrated) return;
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ case: c, email, step }));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ case: c, email, step, highestStep }));
     } catch {
       // storage may be full or blocked
     }
-  }, [c, email, step, hydrated]);
+  }, [c, email, step, highestStep, hydrated]);
 
   const result = useMemo(() => calculateSection8(c), [c]);
   const started = Boolean(c.tenancyStartDate && c.rentAmount > 0 && c.grounds.length > 0);
   const selectedIds = c.grounds.map((ground) => ground.id);
   const selectedGrounds = grounds.filter((ground) => selectedIds.includes(ground.id));
+  const selectedAdvancedGrounds = grounds.filter((ground) => !commonIds.includes(ground.id) && selectedIds.includes(ground.id));
+  const visibleGrounds = [...commonGrounds, ...selectedAdvancedGrounds];
 
-  function update<K extends keyof Section8Case>(key: K, value: Section8Case[K]) {
-    setC((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => {
-      const next = { ...prev };
-      delete next[key as string];
-      return next;
+  const liveStepErrors = useMemo(() => computeStepErrors(step, c, email, consent), [step, c, email, consent]);
+  const currentStepValid = Object.keys(liveStepErrors).length === 0;
+  const activeStepErrors = Object.entries(errors).filter(([key]) => stepForErrorKey(key) === step);
+
+  function focusErrorField(key: string) {
+    const id = elementIdForErrorKey(key);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          if ("focus" in el && typeof (el as HTMLElement).focus === "function") {
+            (el as HTMLElement).focus({ preventScroll: true });
+          }
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }, 40);
     });
   }
 
+  function clearErrorKeys(...keys: string[]) {
+    setSubmitError(null);
+    setErrors((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const k of keys) {
+        if (k in next) {
+          delete next[k];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }
+
+  function update<K extends keyof Section8Case>(key: K, value: Section8Case[K]) {
+    setC((prev) => ({ ...prev, [key]: value }));
+    clearErrorKeys(key as string);
+  }
+
   function toggleGround(id: GroundId) {
+    clearErrorKeys("grounds", `ground-${id}`, `ground-${id}-arrears`);
     setC((prev) => {
       const exists = prev.grounds.some((ground) => ground.id === id);
       if (exists) {
@@ -92,75 +236,106 @@ export function Section8Wizard() {
   }
 
   function updateGround(id: GroundId, patch: Partial<{ particulars: string; arrearsAmount: number }>) {
+    clearErrorKeys(`ground-${id}`, `ground-${id}-arrears`, "grounds");
     setC((prev) => ({
       ...prev,
       grounds: prev.grounds.map((ground) => (ground.id === id ? { ...ground, ...patch } : ground)),
     }));
   }
 
-  function validate(current: number): boolean {
-    const e: Errors = {};
-    if (current === 0) {
-      if (c.landlordName.trim().length < 2) e.landlordName = "Enter your name (or the agent's name).";
-      if (c.landlordAddress.trim().length < 5) e.landlordAddress = "Enter your correspondence address.";
-      if (c.propertyAddress.trim().length < 5) e.propertyAddress = "Enter the property address.";
-      if (c.postcode.trim().length < 5) e.postcode = "Enter the postcode.";
-      if (c.tenantNames.filter((name) => name.trim().length >= 2).length === 0) e.tenantNames = "Add at least one tenant.";
-      if (!c.tenancyStartDate) e.tenancyStartDate = "Enter the tenancy start date.";
-      if (!(c.rentAmount > 0)) e.rentAmount = "Enter the rent.";
-      if (!c.propertyInEngland) e.propertyInEngland = "This product is England only.";
-      if (c.tenancyType !== "assured") e.tenancyType = "Section 8 applies to assured tenancies.";
-    }
-    if (current === 1) {
-      if (c.grounds.length === 0) e.grounds = "Choose at least one ground.";
-      for (const ground of c.grounds) {
-        if (ground.particulars.trim().length < 20) e[`ground-${ground.id}`] = "Add at least a sentence of specific facts.";
-      }
-    }
-    if (current === 3) {
-      if (!c.serviceDate) e.serviceDate = "Enter the service date.";
-      if (!email.includes("@") || !email.includes(".")) e.email = "Enter a valid email address.";
-      if (!consent) e.consent = "You must agree to the terms and immediate download.";
-    }
+  function validateStep(current: number): boolean {
+    const e = computeStepErrors(current, c, email, consent);
     setErrors(e);
-    return Object.keys(e).length === 0;
+    const firstKey = Object.keys(e)[0];
+    if (firstKey) {
+      focusErrorField(firstKey);
+      return false;
+    }
+    return true;
+  }
+
+  function jumpToFirstError(allErrors: Errors, enterReturnMode: boolean) {
+    setErrors(allErrors);
+    if (enterReturnMode) setReturnToPayment(true);
+    const orderedKeys = Object.keys(allErrors).sort((a, b) => stepForErrorKey(a) - stepForErrorKey(b));
+    const firstKey = orderedKeys[0];
+    if (!firstKey) return;
+    const targetStep = stepForErrorKey(firstKey);
+    setStep(targetStep);
+    focusErrorField(firstKey);
   }
 
   function next() {
-    if (!validate(step)) return;
-    setStep((s) => Math.min(3, s + 1));
+    if (!validateStep(step)) return;
+    const nextStep = Math.min(3, step + 1);
+    setStep(nextStep);
+    setHighestStep((prev) => Math.max(prev, nextStep));
+    setErrors({});
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function back() {
     setStep((s) => Math.max(0, s - 1));
-    setErrors({});
+    setSubmitError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function goToStep(target: number) {
+    setStep(target);
+    setSubmitError(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function submit() {
-    if (!validate(3)) return;
+    const allErrors: Errors = {
+      ...computeStepErrors(0, c, email, consent),
+      ...computeStepErrors(1, c, email, consent),
+      ...computeStepErrors(3, c, email, consent),
+    };
+    if (Object.keys(allErrors).length > 0) {
+      setHighestStep(3);
+      jumpToFirstError(allErrors, true);
+      return;
+    }
+
     setSubmitting(true);
     setSubmitError(null);
+
+    const cleanedCase: Section8Case = {
+      ...c,
+      landlordName: c.landlordName.trim(),
+      landlordAddress: c.landlordAddress.trim(),
+      landlordPhone: c.landlordPhone.trim(),
+      landlordEmail: c.landlordEmail.trim(),
+      propertyAddress: c.propertyAddress.trim(),
+      postcode: c.postcode.trim().toUpperCase(),
+      tenantNames: c.tenantNames.map((n) => n.trim()).filter((n) => n.length > 0),
+    };
+
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email,
+          email: email.trim(),
           product: "section8",
-          caseData: c,
+          caseData: cleanedCase,
           marketingOptIn: marketing,
           consent: true,
         }),
       });
       const data = (await res.json()) as { orderId?: string; accessToken?: string; error?: string; fieldErrors?: Errors };
       if (!res.ok || !data.orderId || !data.accessToken) {
+        if (data.fieldErrors && Object.keys(data.fieldErrors).length > 0) {
+          const mapped = normaliseServerErrors(data.fieldErrors, cleanedCase);
+          setSubmitError(data.error || "Please fix the highlighted field below to continue to payment.");
+          jumpToFirstError(mapped, true);
+          return;
+        }
         setSubmitError(data.error || "Could not create the order. Check the form and try again.");
-        if (data.fieldErrors) setErrors(data.fieldErrors);
         return;
       }
-      sessionStorage.removeItem(STORAGE_KEY);
+      setReturnToPayment(false);
       router.push(`/checkout/${data.orderId}?t=${data.accessToken}`);
     } catch {
       setSubmitError("Network error. Please try again.");
@@ -168,6 +343,9 @@ export function Section8Wizard() {
       setSubmitting(false);
     }
   }
+
+  const showDirectPayButton =
+    step < 3 && (returnToPayment || highestStep >= 3) && currentStepValid && activeStepErrors.length === 0;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_290px] xl:grid-cols-[minmax(0,1fr)_310px] lg:items-start">
@@ -184,13 +362,21 @@ export function Section8Wizard() {
           {steps.map((label, index) => {
             const isCompleted = index < step;
             const isCurrent = index === step;
+            const canJump = index !== step && (index < step || index <= highestStep);
+            const hasStepError = Object.keys(errors).some((k) => stepForErrorKey(k) === index);
             const badge = (
               <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                  index <= step ? "bg-forest text-white" : "bg-paper-deep text-muted"
+                  hasStepError
+                    ? "bg-danger text-white"
+                    : index <= step
+                      ? "bg-forest text-white"
+                      : index <= highestStep
+                        ? "bg-forest/20 text-forest"
+                        : "bg-paper-deep text-muted"
                 }`}
               >
-                {isCompleted ? <IconCheck className="h-3.5 w-3.5" /> : index + 1}
+                {hasStepError ? "!" : isCompleted ? <IconCheck className="h-3.5 w-3.5" /> : index + 1}
               </span>
             );
             return (
@@ -198,24 +384,27 @@ export function Section8Wizard() {
                 key={label}
                 className={`flex items-center gap-1.5 sm:gap-2 ${index < steps.length - 1 ? "flex-1" : "shrink-0"}`}
               >
-                {isCompleted ? (
+                {canJump ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setStep(index);
-                      setErrors({});
-                    }}
+                    onClick={() => goToStep(index)}
                     className="flex items-center gap-1.5 rounded-full text-left transition hover:opacity-85"
                   >
                     {badge}
-                    <span className="hidden whitespace-nowrap text-xs font-bold text-muted sm:block">{label}</span>
+                    <span
+                      className={`hidden whitespace-nowrap text-xs font-bold sm:block ${
+                        hasStepError ? "text-danger" : "text-muted"
+                      }`}
+                    >
+                      {label}
+                    </span>
                   </button>
                 ) : (
                   <div className="flex items-center gap-1.5">
                     {badge}
                     <span
                       className={`hidden whitespace-nowrap text-xs font-bold sm:block ${
-                        isCurrent ? "text-forest" : "text-muted"
+                        hasStepError ? "text-danger" : isCurrent ? "text-forest" : "text-muted"
                       }`}
                     >
                       {label}
@@ -233,6 +422,19 @@ export function Section8Wizard() {
           Step {step + 1} of {steps.length} · {steps[step]}
         </p>
 
+        {returnToPayment && step < 3 ? (
+          activeStepErrors.length > 0 || !currentStepValid ? (
+            <Alert tone="danger" title="Fix the highlighted field to continue to payment" className="mt-4">
+              Update the field(s) marked below. Once fixed, the payment button will appear right below so you can
+              continue straight to checkout.
+            </Alert>
+          ) : (
+            <Alert tone="success" title="Field fixed — ready for payment" className="mt-4">
+              Your details on this step look good. Click <strong>Continue to secure payment</strong> below to proceed.
+            </Alert>
+          )
+        ) : null}
+
         <div className="mt-4 space-y-3.5 sm:mt-5">
           {step === 0 ? (
             <>
@@ -240,6 +442,7 @@ export function Section8Wizard() {
                 <Field label="Your name (landlord or agent)" error={errors.landlordName} htmlFor="landlordName">
                   <Input
                     id="landlordName"
+                    aria-invalid={Boolean(errors.landlordName)}
                     value={c.landlordName}
                     onChange={(e) => update("landlordName", e.target.value)}
                     placeholder="e.g. Alex Morgan"
@@ -249,6 +452,7 @@ export function Section8Wizard() {
                 <Field label="Your correspondence address" error={errors.landlordAddress} htmlFor="landlordAddress">
                   <Input
                     id="landlordAddress"
+                    aria-invalid={Boolean(errors.landlordAddress)}
                     value={c.landlordAddress}
                     onChange={(e) => update("landlordAddress", e.target.value)}
                     placeholder="e.g. 12 High Street, Leeds LS1 1AA"
@@ -257,10 +461,11 @@ export function Section8Wizard() {
                 </Field>
               </div>
               <div className="grid gap-3.5 sm:grid-cols-2 md:grid-cols-[0.9fr_1.35fr_0.75fr]">
-                <Field label="Phone (optional)" hint="Form 3A question 5.6." htmlFor="landlordPhone">
+                <Field label="Phone (optional)" hint="Form 3A question 5.6." error={errors.landlordPhone} htmlFor="landlordPhone">
                   <Input
                     id="landlordPhone"
                     type="tel"
+                    aria-invalid={Boolean(errors.landlordPhone)}
                     value={c.landlordPhone}
                     onChange={(e) => update("landlordPhone", e.target.value)}
                     autoComplete="tel"
@@ -275,6 +480,7 @@ export function Section8Wizard() {
                   <Input
                     id="landlordEmail"
                     type="email"
+                    aria-invalid={Boolean(errors.landlordEmail)}
                     value={c.landlordEmail}
                     onChange={(e) => update("landlordEmail", e.target.value)}
                     autoComplete="email"
@@ -300,6 +506,7 @@ export function Section8Wizard() {
                 <Field label="Property address" error={errors.propertyAddress} htmlFor="propertyAddress">
                   <Input
                     id="propertyAddress"
+                    aria-invalid={Boolean(errors.propertyAddress)}
                     value={c.propertyAddress}
                     onChange={(e) => update("propertyAddress", e.target.value)}
                     placeholder="e.g. 4 Park Road, London"
@@ -309,6 +516,8 @@ export function Section8Wizard() {
                 <Field label="Postcode" error={errors.postcode} htmlFor="postcode">
                   <Input
                     id="postcode"
+                    aria-invalid={Boolean(errors.postcode)}
+                    maxLength={12}
                     value={c.postcode}
                     onChange={(e) => update("postcode", e.target.value.toUpperCase())}
                     placeholder="SW1A 1AA"
@@ -333,11 +542,13 @@ export function Section8Wizard() {
                     <div key={index} className="flex min-w-0 items-center gap-2">
                       <div className="min-w-0 flex-1">
                         <Input
+                          id={`tenant-${index}`}
+                          aria-invalid={Boolean(errors.tenantNames)}
                           value={name}
                           onChange={(e) => {
-                            const next = [...c.tenantNames];
-                            next[index] = e.target.value;
-                            update("tenantNames", next);
+                            const nextTenants = [...c.tenantNames];
+                            nextTenants[index] = e.target.value;
+                            update("tenantNames", nextTenants);
                           }}
                           placeholder={index === 0 ? "e.g. Sam Taylor" : "e.g. Jordan Taylor"}
                           aria-label={`Tenant ${index + 1} name`}
@@ -358,7 +569,7 @@ export function Section8Wizard() {
                     </div>
                   ))}
                 </div>
-                {errors.tenantNames ? <p className="mt-1.5 text-xs font-semibold text-danger">{errors.tenantNames}</p> : null}
+                {errors.tenantNames ? <p className="mt-1.5 text-xs font-semibold text-danger" role="alert">{errors.tenantNames}</p> : null}
               </div>
 
               <div className="grid gap-3.5 sm:grid-cols-3">
@@ -366,6 +577,7 @@ export function Section8Wizard() {
                   <Input
                     id="tenancyStartDate"
                     type="date"
+                    aria-invalid={Boolean(errors.tenancyStartDate)}
                     value={c.tenancyStartDate}
                     max={todayISO()}
                     onChange={(e) => update("tenancyStartDate", e.target.value)}
@@ -377,6 +589,7 @@ export function Section8Wizard() {
                     type="number"
                     min={0}
                     step="0.01"
+                    aria-invalid={Boolean(errors.rentAmount)}
                     value={c.rentAmount || ""}
                     onChange={(e) => update("rentAmount", Number(e.target.value))}
                   />
@@ -396,34 +609,37 @@ export function Section8Wizard() {
 
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <CheckboxRow
+                  id="propertyInEngland"
                   label="The property is in England"
                   hint="This product is England only."
                   checked={c.propertyInEngland}
                   onChange={(e) => update("propertyInEngland", e.target.checked)}
                 />
                 <CheckboxRow
+                  id="tenancyType"
                   label="The tenancy is an assured tenancy"
                   hint="Most private lets from 1 May 2026 are assured periodic tenancies."
                   checked={c.tenancyType === "assured"}
                   onChange={(e) => update("tenancyType", e.target.checked ? "assured" : "other")}
                 />
               </div>
-              {errors.propertyInEngland ? <p className="text-xs font-semibold text-danger">{errors.propertyInEngland}</p> : null}
-              {errors.tenancyType ? <p className="text-xs font-semibold text-danger">{errors.tenancyType}</p> : null}
+              {errors.propertyInEngland ? <p className="text-xs font-semibold text-danger" role="alert">{errors.propertyInEngland}</p> : null}
+              {errors.tenancyType ? <p className="text-xs font-semibold text-danger" role="alert">{errors.tenancyType}</p> : null}
             </>
           ) : null}
 
           {step === 1 ? (
             <>
-              <p className="text-sm leading-relaxed text-muted">
+              <p id="grounds-section" className="text-sm leading-relaxed text-muted">
                 Choose up to three grounds. If you are not sure, start with the ground that matches the facts, not the
                 outcome you want. The pack flags eligibility and the longest notice period.
               </p>
-              {errors.grounds ? <p className="text-xs font-semibold text-danger">{errors.grounds}</p> : null}
+              {errors.grounds ? <p className="text-xs font-semibold text-danger" role="alert">{errors.grounds}</p> : null}
               <div className="grid gap-2.5 md:grid-cols-2">
-                {commonGrounds.map((ground) => {
+                {visibleGrounds.map((ground) => {
                   const selected = selectedIds.includes(ground.id);
                   const isArrears = ["8", "10", "11"].includes(ground.id);
+                  const isAdvanced = !commonIds.includes(ground.id);
                   return (
                     <div
                       key={ground.id}
@@ -445,6 +661,7 @@ export function Section8Wizard() {
                             <span className="text-sm font-extrabold text-ink">{ground.name}</span>
                             <Pill tone={ground.type === "mandatory" ? "green" : "amber"}>{ground.type}</Pill>
                             <Pill>{ground.notice.label}</Pill>
+                            {isAdvanced ? <Pill tone="dark">Advanced</Pill> : null}
                           </span>
                           <span className="mt-1 block text-xs leading-relaxed text-muted sm:text-[13px]">{ground.plain}</span>
                         </span>
@@ -460,6 +677,7 @@ export function Section8Wizard() {
                             >
                               <Textarea
                                 id={`ground-${ground.id}`}
+                                aria-invalid={Boolean(errors[`ground-${ground.id}`])}
                                 value={c.grounds.find((item) => item.id === ground.id)?.particulars ?? ""}
                                 onChange={(e) => updateGround(ground.id, { particulars: e.target.value })}
                                 placeholder={ground.prompts[0]}
@@ -468,6 +686,7 @@ export function Section8Wizard() {
                             {isArrears ? (
                               <Field
                                 label="Arrears at the date of service (£)"
+                                error={errors[`ground-${ground.id}-arrears`]}
                                 hint={
                                   ground.id === "8"
                                     ? `Ground 8 threshold: ${formatMoney(result.arrears?.required ?? 0)}. Leave out Universal Credit housing payments the tenant has not yet received.`
@@ -480,6 +699,7 @@ export function Section8Wizard() {
                                   type="number"
                                   min={0}
                                   step="0.01"
+                                  aria-invalid={Boolean(errors[`ground-${ground.id}-arrears`])}
                                   value={c.grounds.find((item) => item.id === ground.id)?.arrearsAmount ?? ""}
                                   onChange={(e) => updateGround(ground.id, { arrearsAmount: Number(e.target.value) })}
                                 />
@@ -520,11 +740,11 @@ export function Section8Wizard() {
                   );
                 })}
               </div>
-              <details className="rounded-2xl border border-line bg-paper/45 p-3.5">
+              <details className="rounded-2xl border border-line bg-paper/45 p-3.5" open={selectedAdvancedGrounds.length > 0}>
                 <summary className="text-sm font-bold text-ink">Other grounds (advanced)</summary>
                 <p className="mt-2 text-xs leading-relaxed text-muted">
                   Grounds 2, 4A, 6, 6B, 7, 7A, 9, 13, 15 and 17 are less common and fact-specific. Take advice before
-                  using them. Social-landlord, agricultural, employment and supported-housing grounds are not covered.
+                  using them. Selected grounds appear above so you can add supporting facts.
                 </p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   {grounds
@@ -589,6 +809,7 @@ export function Section8Wizard() {
                   <Input
                     id="serviceDate"
                     type="date"
+                    aria-invalid={Boolean(errors.serviceDate)}
                     value={c.serviceDate}
                     onChange={(e) => update("serviceDate", e.target.value)}
                   />
@@ -657,18 +878,26 @@ export function Section8Wizard() {
                 <Input
                   id="email"
                   type="email"
+                  aria-invalid={Boolean(errors.email)}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    clearErrorKeys("email");
+                  }}
                   placeholder="you@example.com"
                   autoComplete="email"
                 />
               </Field>
               <div className="grid gap-2.5 md:grid-cols-2">
                 <CheckboxRow
+                  id="consent"
                   label="I agree to the terms and to immediate download"
                   hint="This waives the 14-day cancellation right once the download starts. See the refund policy."
                   checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
+                  onChange={(e) => {
+                    setConsent(e.target.checked);
+                    clearErrorKeys("consent");
+                  }}
                 />
                 <CheckboxRow
                   label="Email me occasional landlord updates"
@@ -677,27 +906,41 @@ export function Section8Wizard() {
                   onChange={(e) => setMarketing(e.target.checked)}
                 />
               </div>
-              {errors.consent ? <p className="text-xs font-semibold text-danger">{errors.consent}</p> : null}
-              {submitError ? <Alert tone="danger" title="Could not create the order">{submitError}</Alert> : null}
+              {errors.consent ? <p className="text-xs font-semibold text-danger" role="alert">{errors.consent}</p> : null}
             </>
           ) : null}
+
+          {submitError ? <Alert tone="danger" title="Could not start payment">{submitError}</Alert> : null}
         </div>
 
         <div className="mt-5 flex flex-col-reverse gap-2.5 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
           <Button variant="outline" className="w-full sm:w-auto" onClick={back} disabled={step === 0 || submitting}>
             Back
           </Button>
-          {step < 3 ? (
-            <Button className="w-full sm:w-auto" onClick={next}>
-              Continue
-              <IconArrowRight className="h-4 w-4" />
-            </Button>
-          ) : (
-            <Button className="w-full sm:w-auto" onClick={submit} variant="accent" disabled={submitting}>
-              {submitting ? "Creating order…" : "Continue to secure payment"}
-              <IconLock className="h-4 w-4" />
-            </Button>
-          )}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {showDirectPayButton ? (
+              <>
+                <Button variant="outline" className="w-full sm:w-auto" onClick={next} disabled={submitting}>
+                  Next step
+                  <IconArrowRight className="h-4 w-4" />
+                </Button>
+                <Button className="w-full sm:w-auto" onClick={submit} variant="accent" disabled={submitting}>
+                  {submitting ? "Creating order…" : "Continue to secure payment"}
+                  <IconLock className="h-4 w-4" />
+                </Button>
+              </>
+            ) : step < 3 ? (
+              <Button className="w-full sm:w-auto" onClick={next}>
+                Continue
+                <IconArrowRight className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button className="w-full sm:w-auto" onClick={submit} variant="accent" disabled={submitting}>
+                {submitting ? "Creating order…" : "Continue to secure payment"}
+                <IconLock className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </div>
         <p className="mt-2.5 text-center text-[11px] text-muted">
           Your draft stays in this browser until you pay. No card details are collected here.

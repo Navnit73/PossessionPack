@@ -60,7 +60,7 @@ const OrderSchema = new Schema<OrderRecord>(
     calculation: { type: Schema.Types.Mixed, required: true },
     provider: { type: String, enum: ["dodo", "mock"], required: true },
     providerOrderId: { type: String, index: true, sparse: true },
-    providerPaymentId: { type: String },
+    providerPaymentId: { type: String, index: true, sparse: true },
     paidAt: { type: Date },
     documentsStatus: {
       type: String,
@@ -111,12 +111,20 @@ export async function connectDB(): Promise<void> {
   if (!globalCache.__ppMongoose) {
     globalCache.__ppMongoose = { conn: null, promise: null };
   }
-  if (globalCache.__ppMongoose.conn) return;
+  if (globalCache.__ppMongoose.conn && mongoose.connection.readyState === 1) return;
   if (!globalCache.__ppMongoose.promise) {
-    globalCache.__ppMongoose.promise = mongoose.connect(uri, {
-      dbName: process.env.MONGODB_DB ?? "possessionpack",
-      serverSelectionTimeoutMS: 8000,
-    });
+    globalCache.__ppMongoose.promise = mongoose
+      .connect(uri, {
+        dbName: process.env.MONGODB_DB ?? "possessionpack",
+        serverSelectionTimeoutMS: 8000,
+      })
+      .catch((error) => {
+        if (globalCache.__ppMongoose) {
+          globalCache.__ppMongoose.promise = null;
+          globalCache.__ppMongoose.conn = null;
+        }
+        throw error;
+      });
   }
   globalCache.__ppMongoose.conn = await globalCache.__ppMongoose.promise;
 }

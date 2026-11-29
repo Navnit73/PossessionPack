@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { verifyPaymentSchema } from "@/lib/validation";
 import { getOrderByAccessToken, markPaid } from "@/lib/store";
-import { dodoConfigured, retrieveDodoCheckoutSession, retrieveDodoPayment } from "@/lib/payments/dodo";
+import { dodoConfigured, getDodoProductId, retrieveDodoCheckoutSession, retrieveDodoPayment } from "@/lib/payments/dodo";
 import { fulfilOrder } from "@/lib/fulfilment";
 import { sendReceipt } from "@/lib/email";
 import { getProduct, formatPrice } from "@/lib/products";
@@ -48,6 +48,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ status: "succeeded", downloadToken: order.downloadToken, documentsStatus: "ready" });
   }
 
+  if (order.status === "refunded") {
+    return NextResponse.json({ error: "This order has been refunded." }, { status: 400 });
+  }
+
   if (!dodoConfigured(order.product)) {
     return NextResponse.json({ error: "Payment provider is not configured." }, { status: 400 });
   }
@@ -65,6 +69,15 @@ export async function POST(request: Request) {
       );
       if (!matchesMeta && !matchesSession) {
         return NextResponse.json({ error: "Payment does not match this order." }, { status: 400 });
+      }
+      const expectedProductId = getDodoProductId(order.product);
+      if (
+        expectedProductId &&
+        Array.isArray(payment.product_cart) &&
+        payment.product_cart.length > 0 &&
+        !payment.product_cart.some((item) => item.product_id === expectedProductId)
+      ) {
+        return NextResponse.json({ error: "Payment product does not match this order." }, { status: 400 });
       }
       verifiedPaymentId = payment.payment_id;
       paymentStatus = payment.status;

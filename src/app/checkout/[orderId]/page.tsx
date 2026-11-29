@@ -38,10 +38,22 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
   if (!order) notFound();
   if (order.status === "paid") redirect(`/order/${order.downloadToken}`);
 
+  // Handle both standard "&payment_id=..." and naive "?payment_id=..." return URL appends
+  let parsedPaymentId = payment_id;
+  let parsedStatus = status;
+  if (!parsedPaymentId && returned && returned.includes("?")) {
+    const extra = new URLSearchParams(returned.slice(returned.indexOf("?") + 1));
+    parsedPaymentId = extra.get("payment_id") ?? undefined;
+    parsedStatus = parsedStatus ?? extra.get("status") ?? undefined;
+  }
+  const hasReturned = Boolean(returned?.startsWith("1") || parsedPaymentId);
+  const wasCancelled = Boolean(cancelled?.startsWith("1"));
+
   const product = getProduct(order.product);
   const mock = mockPayments();
   const paymentsConfigured = mock || dodoConfigured(order.product);
   const isSection8 = order.product === "section8";
+  const editHref = isSection8 ? "/build/section-8" : "/build/rent-increase";
   const section8 = isSection8 ? (order.caseData as Section8Case) : null;
   const section8Result = isSection8 ? (order.calculation as Section8Result) : null;
   const rent = !isSection8 ? (order.caseData as RentIncreaseCase) : null;
@@ -54,7 +66,12 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
           <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-forest">Secure checkout</p>
           <h1 className="display mt-1 text-3xl text-ink">Review and pay</h1>
         </div>
-        <Pill tone="green">Order {order.orderId}</Pill>
+        <div className="flex items-center gap-3">
+          <Link href={editHref} className="text-xs font-extrabold text-forest underline underline-offset-4">
+            ← Edit answers
+          </Link>
+          <Pill tone="green">Order {order.orderId}</Pill>
+        </div>
       </div>
 
       <div className="grid gap-8 lg:grid-cols-[1fr_420px] lg:items-start">
@@ -150,10 +167,10 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
               currency={order.currency}
               mock={mock}
               disabled={!paymentsConfigured}
-              returned={returned === "1" || Boolean(payment_id)}
-              cancelled={cancelled === "1"}
-              returnPaymentId={payment_id}
-              returnStatus={status}
+              returned={hasReturned}
+              cancelled={wasCancelled}
+              returnPaymentId={parsedPaymentId}
+              returnStatus={parsedStatus}
             />
           </div>
           <div className="mt-5 flex items-start gap-2 rounded-xl bg-paper p-3 text-[11px] leading-relaxed text-muted">

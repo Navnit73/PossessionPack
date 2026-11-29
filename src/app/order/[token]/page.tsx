@@ -6,6 +6,7 @@ import { getProduct, formatPrice } from "@/lib/products";
 import { formatDate } from "@/lib/utils";
 import { Card, ButtonLink, Pill, Alert } from "@/components/ui";
 import { RetryGeneration } from "@/components/retry-generation";
+import { ClearDraft } from "@/components/clear-draft";
 import { IconCheck, IconDownload, IconFile, IconShield } from "@/components/icons";
 
 export const metadata: Metadata = {
@@ -27,17 +28,21 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
   if (!order || order.status !== "paid") notFound();
 
   const product = getProduct(order.product);
+  const expired = Boolean(order.downloadExpiresAt && new Date(order.downloadExpiresAt).getTime() < Date.now());
   const ready = order.documentsStatus === "ready" && order.documents.length > 0;
   const files = order.documents.filter((doc) => doc.contentType === "application/pdf");
   const zip = order.documents.find((doc) => doc.contentType === "application/zip");
 
   return (
     <section className="container-page py-8 sm:py-12">
+      <ClearDraft product={order.product} />
       <div className="mx-auto max-w-4xl">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-forest">Payment complete</p>
-            <h1 className="display mt-1 text-3xl text-ink sm:text-4xl">Your pack is ready.</h1>
+            <h1 className="display mt-1 text-3xl text-ink sm:text-4xl">
+              {expired ? "This download link has expired." : ready ? "Your pack is ready." : "Generating your pack."}
+            </h1>
           </div>
           <Pill tone="green">Order {order.orderId}</Pill>
         </div>
@@ -60,7 +65,15 @@ export default async function OrderPage({ params, searchParams }: PageProps) {
           </div>
 
           <div className="p-6">
-            {!ready ? (
+            {expired ? (
+              <Alert tone="warn" title="Download window ended">
+                Download links stay active for 30 days. Email{" "}
+                <Link href="/contact" className="font-semibold underline">
+                  support
+                </Link>{" "}
+                with order reference <strong>{order.orderId}</strong> and we will restore access.
+              </Alert>
+            ) : !ready ? (
               <div>
                 <Alert tone="warn" title="The pack is still being generated">
                   Your payment is confirmed. Generate the pack now, or refresh this page in a moment. If it still fails,

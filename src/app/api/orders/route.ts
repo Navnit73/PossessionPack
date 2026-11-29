@@ -41,7 +41,13 @@ export async function POST(request: Request) {
       );
     }
     if (!caseParsed.data.propertyInEngland) {
-      return NextResponse.json({ error: "This product only covers property in England." }, { status: 422 });
+      return NextResponse.json(
+        {
+          error: "This product only covers property in England.",
+          fieldErrors: { propertyInEngland: "This product only covers property in England." },
+        },
+        { status: 422 },
+      );
     }
     const calculation = calculateSection8(caseParsed.data);
     const order = await createOrder({

@@ -131,7 +131,7 @@ export async function markPaid(input: {
   if (usingMongo()) {
     await connectDB();
     const updated = await Order.findOneAndUpdate(
-      { orderId: input.orderId, status: { $ne: "paid" } },
+      { orderId: input.orderId, status: { $in: ["pending", "failed"] } },
       {
         $set: {
           status: "paid",
@@ -154,7 +154,7 @@ export async function markPaid(input: {
 
   const order = memory().orders.get(input.orderId);
   if (!order) return null;
-  if (order.status !== "paid") {
+  if (order.status === "pending" || order.status === "failed") {
     order.status = "paid";
     order.paidAt = now;
     order.providerPaymentId = input.providerPaymentId;
@@ -163,6 +163,30 @@ export async function markPaid(input: {
     return { order, justPaid: true };
   }
   return { order, justPaid: false };
+}
+
+export async function markRefunded(orderId: string): Promise<void> {
+  if (usingMongo()) {
+    await connectDB();
+    await Order.updateOne({ orderId }, { $set: { status: "refunded" } });
+    return;
+  }
+  const order = memory().orders.get(orderId);
+  if (order) {
+    order.status = "refunded";
+    order.updatedAt = new Date();
+  }
+}
+
+export async function getOrderByProviderPaymentId(providerPaymentId: string): Promise<OrderRecord | null> {
+  if (usingMongo()) {
+    await connectDB();
+    return (await Order.findOne({ providerPaymentId }).lean().exec()) as unknown as OrderRecord | null;
+  }
+  for (const order of memory().orders.values()) {
+    if (order.providerPaymentId === providerPaymentId) return order;
+  }
+  return null;
 }
 
 export async function saveDocuments(orderId: string, documents: StoredDocument[]): Promise<void> {

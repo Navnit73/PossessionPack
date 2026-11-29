@@ -95,3 +95,24 @@ export function initials(name: string): string {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 }
+
+export function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
+}
+
+export function toUint8Array(value: unknown): Uint8Array {
+  if (value instanceof Uint8Array) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  }
+  if (value && typeof value === "object") {
+    const rec = value as { buffer?: Uint8Array; position?: number; data?: number[] };
+    if (rec.buffer instanceof Uint8Array) {
+      const len = typeof rec.position === "number" ? rec.position : rec.buffer.byteLength;
+      return new Uint8Array(rec.buffer.buffer, rec.buffer.byteOffset, len);
+    }
+    if (Array.isArray(rec.data)) {
+      return new Uint8Array(rec.data);
+    }
+  }
+  return new Uint8Array(0);
+}

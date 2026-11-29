@@ -93,3 +93,57 @@ describe("Dodo Payments configuration & webhooks", () => {
     expect(dodoEnvironment()).toBe("live_mode");
   });
 });
+
+describe("Payment store, downloads & validation safety", () => {
+  it("converts Buffer, Uint8Array, and Mongoose BSON Binary to exact Uint8Array bytes", async () => {
+    const { default: mongoose } = await import("mongoose");
+    const { toUint8Array } = await import("@/lib/utils");
+
+    const raw = Buffer.from("%PDF-1.7 sample content");
+    const bsonBin = new mongoose.mongo.BSON.Binary(raw);
+
+    expect(Buffer.from(toUint8Array(raw)).toString()).toBe("%PDF-1.7 sample content");
+    expect(Buffer.from(toUint8Array(new Uint8Array(raw))).toString()).toBe("%PDF-1.7 sample content");
+    expect(Buffer.from(toUint8Array(bsonBin)).toString()).toBe("%PDF-1.7 sample content");
+    expect(toUint8Array(bsonBin).byteLength).toBe(raw.length);
+  });
+
+  it("validates emails strictly and rejects malformed strings", async () => {
+    const { isValidEmail } = await import("@/lib/utils");
+    expect(isValidEmail("landlord@possessionpac.uk")).toBe(true);
+    expect(isValidEmail("alex+test@sub.example.co.uk")).toBe(true);
+    expect(isValidEmail("@.")).toBe(false);
+    expect(isValidEmail("alex@bad")).toBe(false);
+    expect(isValidEmail("not-an-email")).toBe(false);
+  });
+
+  it("marks orders paid idempotently and refuses to re-mark refunded orders as paid", async () => {
+    const prevMongo = process.env.MONGODB_URI;
+    delete process.env.MONGODB_URI;
+    try {
+      const { createOrder, markPaid, markRefunded, getOrderByOrderId } = await import("@/lib/store");
+      const order = await createOrder({
+        product: "section8",
+        email: "buyer@example.com",
+        caseData: {},
+        calculation: {},
+        marketingOptIn: false,
+      });
+
+      const first = await markPaid({ orderId: order.orderId, providerPaymentId: "pay_1", provider: "dodo" });
+      expect(first?.justPaid).toBe(true);
+      expect(first?.order.status).toBe("paid");
+
+      const duplicate = await markPaid({ orderId: order.orderId, providerPaymentId: "pay_1", provider: "dodo" });
+      expect(duplicate?.justPaid).toBe(false);
+
+      await markRefunded(order.orderId);
+      const afterRefund = await markPaid({ orderId: order.orderId, providerPaymentId: "pay_1", provider: "dodo" });
+      expect(afterRefund?.justPaid).toBe(false);
+      expect(afterRefund?.order.status).toBe("refunded");
+      expect((await getOrderByOrderId(order.orderId))?.status).toBe("refunded");
+    } finally {
+      if (prevMongo !== undefined) process.env.MONGODB_URI = prevMongo;
+    }
+  });
+});

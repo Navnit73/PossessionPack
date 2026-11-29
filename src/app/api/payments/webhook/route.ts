@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { unwrapDodoWebhook } from "@/lib/payments/dodo";
-import { getOrderByOrderId, getOrderByProviderOrderId, markPaid } from "@/lib/store";
+import {
+  getOrderByOrderId,
+  getOrderByProviderOrderId,
+  getOrderByProviderPaymentId,
+  markPaid,
+  markRefunded,
+} from "@/lib/store";
 import { fulfilOrder } from "@/lib/fulfilment";
 import { sendReceipt } from "@/lib/email";
 import { formatPrice, getProduct } from "@/lib/products";
@@ -19,6 +25,15 @@ export async function POST(request: Request) {
 
   if (!event) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
+  }
+
+  if (event.type === "refund.succeeded") {
+    const refundPaymentId = event.data.payment_id;
+    const refundedOrder = refundPaymentId ? await getOrderByProviderPaymentId(refundPaymentId) : null;
+    if (refundedOrder) {
+      await markRefunded(refundedOrder.orderId);
+    }
+    return NextResponse.json({ ok: true });
   }
 
   if (event.type !== "payment.succeeded") {

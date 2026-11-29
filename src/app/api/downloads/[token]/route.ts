@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getOrderByDownloadToken } from "@/lib/store";
+import { toUint8Array } from "@/lib/utils";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,11 +23,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
     return NextResponse.json({ error: "The ZIP file is not available." }, { status: 404 });
   }
 
-  return new Response(new Uint8Array(zip.data), {
+  const bytes = toUint8Array(zip.data);
+  if (bytes.byteLength === 0) {
+    return NextResponse.json({ error: "The ZIP file is empty or unreadable. Contact support." }, { status: 500 });
+  }
+
+  return new Response(bytes as unknown as BodyInit, {
     headers: {
       "Content-Type": "application/zip",
       "Content-Disposition": `attachment; filename="PossessionPack-${order.orderId}.zip"`,
-      "Content-Length": String(zip.data.length),
+      "Content-Length": String(bytes.byteLength),
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
     },
