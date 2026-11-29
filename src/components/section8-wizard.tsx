@@ -1,0 +1,681 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  IconAlert,
+  IconArrowRight,
+  IconCheck,
+  IconFile,
+  IconInfo,
+  IconLock,
+  IconShield,
+} from "@/components/icons";
+import { Alert, Button, Card, CheckboxRow, Field, Input, Pill, Select, Textarea } from "@/components/ui";
+import { grounds, type GroundId } from "@/lib/legal/grounds";
+import {
+  calculateSection8,
+  emptySection8Case,
+  formatMoney,
+  type Section8Case,
+} from "@/lib/legal/section8";
+import { formatDate, todayISO } from "@/lib/utils";
+import { products } from "@/lib/products";
+
+const steps = ["Tenancy", "Ground", "Compliance", "Service & review"];
+const STORAGE_KEY = "pp-section8-draft-v1";
+const commonIds: GroundId[] = ["8", "10", "11", "1", "1A", "12", "14"];
+const commonGrounds = grounds.filter((ground) => commonIds.includes(ground.id));
+
+type Errors = Record<string, string>;
+
+export function Section8Wizard() {
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [c, setC] = useState<Section8Case>(() => emptySection8Case());
+  const [errors, setErrors] = useState<Errors>({});
+  const [email, setEmail] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [marketing, setMarketing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { case?: Section8Case; email?: string; step?: number };
+        if (parsed.case) setC({ ...emptySection8Case(), ...parsed.case });
+        if (parsed.email) setEmail(parsed.email);
+        if (typeof parsed.step === "number") setStep(Math.min(3, Math.max(0, parsed.step)));
+      }
+    } catch {
+      // ignore corrupt draft
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ case: c, email, step }));
+    } catch {
+      // storage may be full or blocked
+    }
+  }, [c, email, step, hydrated]);
+
+  const result = useMemo(() => calculateSection8(c), [c]);
+  const started = Boolean(c.tenancyStartDate && c.rentAmount > 0 && c.grounds.length > 0);
+  const selectedIds = c.grounds.map((ground) => ground.id);
+  const selectedGrounds = grounds.filter((ground) => selectedIds.includes(ground.id));
+
+  function update<K extends keyof Section8Case>(key: K, value: Section8Case[K]) {
+    setC((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[key as string];
+      return next;
+    });
+  }
+
+  function toggleGround(id: GroundId) {
+    setC((prev) => {
+      const exists = prev.grounds.some((ground) => ground.id === id);
+      if (exists) {
+        return { ...prev, grounds: prev.grounds.filter((ground) => ground.id !== id) };
+      }
+      if (prev.grounds.length >= 3) return prev;
+      return { ...prev, grounds: [...prev.grounds, { id, particulars: "" }] };
+    });
+  }
+
+  function updateGround(id: GroundId, patch: Partial<{ particulars: string; arrearsAmount: number }>) {
+    setC((prev) => ({
+      ...prev,
+      grounds: prev.grounds.map((ground) => (ground.id === id ? { ...ground, ...patch } : ground)),
+    }));
+  }
+
+  function validate(current: number): boolean {
+    const e: Errors = {};
+    if (current === 0) {
+      if (c.landlordName.trim().length < 2) e.landlordName = "Enter your name (or the agent's name).";
+      if (c.landlordAddress.trim().length < 5) e.landlordAddress = "Enter your correspondence address.";
+      if (c.propertyAddress.trim().length < 5) e.propertyAddress = "Enter the property address.";
+      if (c.postcode.trim().length < 5) e.postcode = "Enter the postcode.";
+      if (c.tenantNames.filter((name) => name.trim().length >= 2).length === 0) e.tenantNames = "Add at least one tenant.";
+      if (!c.tenancyStartDate) e.tenancyStartDate = "Enter the tenancy start date.";
+      if (!(c.rentAmount > 0)) e.rentAmount = "Enter the rent.";
+      if (!c.propertyInEngland) e.propertyInEngland = "This product is England only.";
+      if (c.tenancyType !== "assured") e.tenancyType = "Section 8 applies to assured tenancies.";
+    }
+    if (current === 1) {
+      if (c.grounds.length === 0) e.grounds = "Choose at least one ground.";
+      for (const ground of c.grounds) {
+        if (ground.particulars.trim().length < 20) e[`ground-${ground.id}`] = "Add at least a sentence of specific facts.";
+      }
+    }
+    if (current === 3) {
+      if (!c.serviceDate) e.serviceDate = "Enter the service date.";
+      if (!email.includes("@") || !email.includes(".")) e.email = "Enter a valid email address.";
+      if (!consent) e.consent = "You must agree to the terms and immediate download.";
+    }
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  }
+
+  function next() {
+    if (!validate(step)) return;
+    setStep((s) => Math.min(3, s + 1));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function back() {
+    setStep((s) => Math.max(0, s - 1));
+    setErrors({});
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function submit() {
+    if (!validate(3)) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          product: "section8",
+          caseData: c,
+          marketingOptIn: marketing,
+          consent: true,
+        }),
+      });
+      const data = (await res.json()) as { orderId?: string; accessToken?: string; error?: string; fieldErrors?: Errors };
+      if (!res.ok || !data.orderId || !data.accessToken) {
+        setSubmitError(data.error || "Could not create the order. Check the form and try again.");
+        if (data.fieldErrors) setErrors(data.fieldErrors);
+        return;
+      }
+      sessionStorage.removeItem(STORAGE_KEY);
+      router.push(`/checkout/${data.orderId}?t=${data.accessToken}`);
+    } catch {
+      setSubmitError("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
+      <Card className="p-5 sm:p-7">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-forest">Section 8 pack</p>
+            <h2 className="display mt-1 text-3xl text-ink">Build your pack</h2>
+          </div>
+          <Pill tone="dark">£39</Pill>
+        </div>
+
+        <div className="mt-5 flex items-center gap-1.5">
+          {steps.map((label, index) => (
+            <div key={label} className="flex flex-1 items-center gap-1.5">
+              <div
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                  index <= step ? "bg-forest text-white" : "bg-paper-deep text-muted"
+                }`}
+              >
+                {index < step ? <IconCheck className="h-3.5 w-3.5" /> : index + 1}
+              </div>
+              <span className={`hidden text-[11px] font-bold sm:block ${index === step ? "text-forest" : "text-muted"}`}>{label}</span>
+              {index < steps.length - 1 ? <div className={`h-0.5 flex-1 ${index < step ? "bg-forest" : "bg-line"}`} /> : null}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 space-y-5">
+          {step === 0 ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Your name (landlord or agent)" error={errors.landlordName} htmlFor="landlordName">
+                  <Input
+                    id="landlordName"
+                    value={c.landlordName}
+                    onChange={(e) => update("landlordName", e.target.value)}
+                    placeholder="e.g. Alex Morgan"
+                    autoComplete="name"
+                  />
+                </Field>
+                <Field label="Your correspondence address" error={errors.landlordAddress} htmlFor="landlordAddress">
+                  <Input
+                    id="landlordAddress"
+                    value={c.landlordAddress}
+                    onChange={(e) => update("landlordAddress", e.target.value)}
+                    placeholder="e.g. 12 High Street, Leeds LS1 1AA"
+                    autoComplete="street-address"
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-[1.6fr_0.8fr]">
+                <Field label="Property address" error={errors.propertyAddress} htmlFor="propertyAddress">
+                  <Input
+                    id="propertyAddress"
+                    value={c.propertyAddress}
+                    onChange={(e) => update("propertyAddress", e.target.value)}
+                    placeholder="e.g. 4 Park Road, London"
+                    autoComplete="street-address"
+                  />
+                </Field>
+                <Field label="Postcode" error={errors.postcode} htmlFor="postcode">
+                  <Input
+                    id="postcode"
+                    value={c.postcode}
+                    onChange={(e) => update("postcode", e.target.value.toUpperCase())}
+                    placeholder="SW1A 1AA"
+                    autoComplete="postal-code"
+                  />
+                </Field>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <p className="label mb-0">Tenant(s) named on the tenancy</p>
+                  <button
+                    type="button"
+                    className="text-xs font-extrabold text-forest underline underline-offset-4"
+                    onClick={() => update("tenantNames", [...c.tenantNames, ""])}
+                  >
+                    + Add tenant
+                  </button>
+                </div>
+                <div className="mt-2 space-y-2">
+                  {c.tenantNames.map((name, index) => (
+                    <div key={index} className="flex gap-2">
+                      <Input
+                        value={name}
+                        onChange={(e) => {
+                          const next = [...c.tenantNames];
+                          next[index] = e.target.value;
+                          update("tenantNames", next);
+                        }}
+                        placeholder={index === 0 ? "e.g. Sam Taylor" : "e.g. Jordan Taylor"}
+                        aria-label={`Tenant ${index + 1} name`}
+                      />
+                      {c.tenantNames.length > 1 ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => update("tenantNames", c.tenantNames.filter((_, i) => i !== index))}
+                          aria-label={`Remove tenant ${index + 1}`}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+                {errors.tenantNames ? <p className="mt-1.5 text-xs font-semibold text-danger">{errors.tenantNames}</p> : null}
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Field label="Tenancy start date" error={errors.tenancyStartDate} htmlFor="tenancyStartDate">
+                  <Input
+                    id="tenancyStartDate"
+                    type="date"
+                    value={c.tenancyStartDate}
+                    max={todayISO()}
+                    onChange={(e) => update("tenancyStartDate", e.target.value)}
+                  />
+                </Field>
+                <Field label="Rent amount (£)" error={errors.rentAmount} htmlFor="rentAmount">
+                  <Input
+                    id="rentAmount"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={c.rentAmount || ""}
+                    onChange={(e) => update("rentAmount", Number(e.target.value))}
+                  />
+                </Field>
+                <Field label="Frequency" htmlFor="rentFrequency">
+                  <Select
+                    id="rentFrequency"
+                    value={c.rentFrequency}
+                    onChange={(e) => update("rentFrequency", e.target.value as Section8Case["rentFrequency"])}
+                  >
+                    <option value="monthly">Monthly</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="fortnightly">Fortnightly</option>
+                  </Select>
+                </Field>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CheckboxRow
+                  label="The property is in England"
+                  hint="This product is England only."
+                  checked={c.propertyInEngland}
+                  onChange={(e) => update("propertyInEngland", e.target.checked)}
+                />
+                <CheckboxRow
+                  label="The tenancy is an assured tenancy"
+                  hint="Most private lets from 1 May 2026 are assured periodic tenancies."
+                  checked={c.tenancyType === "assured"}
+                  onChange={(e) => update("tenancyType", e.target.checked ? "assured" : "other")}
+                />
+              </div>
+              {errors.propertyInEngland ? <p className="text-xs font-semibold text-danger">{errors.propertyInEngland}</p> : null}
+              {errors.tenancyType ? <p className="text-xs font-semibold text-danger">{errors.tenancyType}</p> : null}
+            </>
+          ) : null}
+
+          {step === 1 ? (
+            <>
+              <p className="text-sm leading-relaxed text-muted">
+                Choose up to three grounds. If you are not sure, start with the ground that matches the facts, not the
+                outcome you want. The pack flags eligibility and the longest notice period.
+              </p>
+              {errors.grounds ? <p className="text-xs font-semibold text-danger">{errors.grounds}</p> : null}
+              <div className="grid gap-2.5">
+                {commonGrounds.map((ground) => {
+                  const selected = selectedIds.includes(ground.id);
+                  return (
+                    <div
+                      key={ground.id}
+                      className={`rounded-2xl p-4 transition ${
+                        selected ? "bg-[#e5f0df]" : "bg-surface hover:bg-paper-deep"
+                      }`}
+                    >
+                      <label className="flex cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={() => toggleGround(ground.id)}
+                          className="mt-1 h-5 w-5 accent-[#143d2e]"
+                        />
+                        <span className="flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-extrabold text-ink">{ground.name}</span>
+                            <Pill tone={ground.type === "mandatory" ? "green" : "amber"}>{ground.type}</Pill>
+                            <Pill>{ground.notice.label}</Pill>
+                          </span>
+                          <span className="mt-1 block text-sm leading-relaxed text-muted">{ground.plain}</span>
+                        </span>
+                      </label>
+                      {selected ? (
+                        <div className="mt-3 space-y-3 border-t border-line pt-3">
+                          <Field
+                            label="Facts supporting this ground"
+                            error={errors[`ground-${ground.id}`]}
+                            hint="Specific dates, amounts, incidents and evidence. This goes into the particulars."
+                            htmlFor={`ground-${ground.id}`}
+                          >
+                            <Textarea
+                              id={`ground-${ground.id}`}
+                              value={c.grounds.find((item) => item.id === ground.id)?.particulars ?? ""}
+                              onChange={(e) => updateGround(ground.id, { particulars: e.target.value })}
+                              placeholder={ground.prompts[0]}
+                            />
+                          </Field>
+                          {ground.id === "8" ? (
+                            <Field
+                              label="Arrears at the date of service (£)"
+                              hint={`Threshold: ${formatMoney(result.arrears?.required ?? 0)} (${ground.notice.label} notice).`}
+                              htmlFor="ground-8-arrears"
+                            >
+                              <Input
+                                id="ground-8-arrears"
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                value={c.grounds.find((item) => item.id === "8")?.arrearsAmount ?? ""}
+                                onChange={(e) => updateGround("8", { arrearsAmount: Number(e.target.value) })}
+                              />
+                            </Field>
+                          ) : null}
+                          {ground.id === "4A" ? (
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <CheckboxRow
+                                label="Student HMO on a joint contract"
+                                checked={c.studentHmo}
+                                onChange={(e) => update("studentHmo", e.target.checked)}
+                              />
+                              <CheckboxRow
+                                label="Pre-tenancy Ground 4A notice given"
+                                checked={c.studentNoticeGiven}
+                                onChange={(e) => update("studentNoticeGiven", e.target.checked)}
+                              />
+                            </div>
+                          ) : null}
+                          {["7A", "14"].includes(ground.id) ? (
+                            <Field
+                              label="Antisocial behaviour evidence"
+                              hint="A dated incident log, witnesses, police or council references."
+                              htmlFor="asbEvidence"
+                            >
+                              <Textarea
+                                id="asbEvidence"
+                                value={c.asbEvidence}
+                                onChange={(e) => update("asbEvidence", e.target.value)}
+                                placeholder="e.g. 3 incidents in October 2026, reported to the council; neighbour statements attached."
+                              />
+                            </Field>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <details className="rounded-2xl bg-surface p-4">
+                <summary className="text-sm font-bold text-ink">Other grounds (advanced)</summary>
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  Grounds 2, 6, 6B, 7, 9, 13 and 15 are less common and fact-specific. Take advice before using them.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {grounds
+                    .filter((ground) => !commonIds.includes(ground.id))
+                    .map((ground) => (
+                      <button
+                        key={ground.id}
+                        type="button"
+                        onClick={() => toggleGround(ground.id)}
+                        className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                          selectedIds.includes(ground.id)
+                            ? "bg-forest text-white"
+                            : "bg-paper-deep text-ink hover:bg-[#e7dcc8]"
+                        }`}
+                      >
+                        {ground.id} — {ground.type}
+                      </button>
+                    ))}
+                </div>
+              </details>
+            </>
+          ) : null}
+
+          {step === 2 ? (
+            <>
+              <Alert tone="info" title="These are the checks that invalidate notices">
+                Answer honestly. If something is missing, the pack will flag it and tell you what to fix. You can still
+                buy the pack, but fix blockers before serving.
+              </Alert>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <CheckboxRow label="A deposit was taken" checked={c.depositTaken} onChange={(e) => update("depositTaken", e.target.checked)} />
+                <CheckboxRow label="Deposit protected in a scheme" checked={c.depositProtected} onChange={(e) => update("depositProtected", e.target.checked)} />
+                <CheckboxRow label="Prescribed information given" checked={c.prescribedInfoGiven} onChange={(e) => update("prescribedInfoGiven", e.target.checked)} />
+                <CheckboxRow label="EPC given to the tenant" checked={c.epcGiven} onChange={(e) => update("epcGiven", e.target.checked)} />
+                <CheckboxRow label="Gas safety record given" checked={c.gasSafetyGiven} onChange={(e) => update("gasSafetyGiven", e.target.checked)} />
+                <CheckboxRow label="EICR given to the tenant" checked={c.eicrGiven} onChange={(e) => update("eicrGiven", e.target.checked)} />
+                <CheckboxRow label="Property needs a licence" checked={c.licensingRequired} onChange={(e) => update("licensingRequired", e.target.checked)} />
+                <CheckboxRow label="Licence is in place" checked={c.licensingConfirmed} onChange={(e) => update("licensingConfirmed", e.target.checked)} />
+                <CheckboxRow label="Information Sheet 2026 given" checked={c.informationSheetGiven} onChange={(e) => update("informationSheetGiven", e.target.checked)} />
+                <CheckboxRow label="Written statement given (new tenancies)" checked={c.writtenStatementGiven} onChange={(e) => update("writtenStatementGiven", e.target.checked)} />
+              </div>
+              {c.licensingRequired && !c.licensingConfirmed ? (
+                <Alert tone="warn" title="Licensing gap">
+                  A missing property licence can block possession and lead to a penalty. Confirm the licence before
+                  serving.
+                </Alert>
+              ) : null}
+            </>
+          ) : null}
+
+          {step === 3 ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Service date" error={errors.serviceDate} htmlFor="serviceDate">
+                  <Input
+                    id="serviceDate"
+                    type="date"
+                    value={c.serviceDate}
+                    onChange={(e) => update("serviceDate", e.target.value)}
+                  />
+                </Field>
+                <Field label="Service method" htmlFor="serviceMethod">
+                  <Select
+                    id="serviceMethod"
+                    value={c.serviceMethod}
+                    onChange={(e) => update("serviceMethod", e.target.value as Section8Case["serviceMethod"])}
+                  >
+                    <option value="hand">Hand delivery</option>
+                    <option value="post">First-class post</option>
+                    <option value="email">Email</option>
+                  </Select>
+                </Field>
+              </div>
+              {c.serviceMethod === "email" ? (
+                <CheckboxRow
+                  label="The tenancy allows email service, or the tenant agreed in writing"
+                  checked={c.emailServiceAgreed}
+                  onChange={(e) => update("emailServiceAgreed", e.target.checked)}
+                />
+              ) : null}
+              <CheckboxRow
+                label="There has been a relevant repair complaint or council notice"
+                hint="This can raise a retaliatory eviction issue."
+                checked={c.retaliatoryComplaint}
+                onChange={(e) => update("retaliatoryComplaint", e.target.checked)}
+              />
+              <Field label="Anything else the pack should know?" hint="Optional. Extra context for the case summary." htmlFor="additionalFacts">
+                <Textarea
+                  id="additionalFacts"
+                  value={c.additionalFacts}
+                  onChange={(e) => update("additionalFacts", e.target.value)}
+                  placeholder="e.g. payment plan history, previous warnings, key dates"
+                />
+              </Field>
+
+              <div className="rounded-2xl bg-paper-deep p-4">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-muted">Review</p>
+                <div className="mt-2 grid gap-2 text-sm text-ink/85 sm:grid-cols-2">
+                  <p><strong>Property:</strong> {c.propertyAddress}, {c.postcode}</p>
+                  <p><strong>Tenant(s):</strong> {c.tenantNames.filter(Boolean).join(", ")}</p>
+                  <p><strong>Ground(s):</strong> {selectedGrounds.map((g) => g.id).join(", ") || "None"}</p>
+                  <p><strong>Notice:</strong> {result.noticeLabel}</p>
+                  <p><strong>Earliest court:</strong> {formatDate(result.earliestCourtDate)}</p>
+                  <p><strong>Readiness:</strong> {result.readinessScore}/100</p>
+                </div>
+              </div>
+
+              {result.blockers.length > 0 ? (
+                <Alert tone="danger" title={`${result.blockers.length} blocker${result.blockers.length === 1 ? "" : "s"} to fix`}>
+                  {result.blockers.map((issue) => issue.title).join(" · ")}. You can still buy the pack, but fix these
+                  before serving.
+                </Alert>
+              ) : null}
+
+              <Field label="Email for the receipt and download link" error={errors.email} htmlFor="email">
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                />
+              </Field>
+              <CheckboxRow
+                label="I agree to the terms and to immediate download"
+                hint="This waives the 14-day cancellation right once the download starts. See the refund policy."
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              {errors.consent ? <p className="text-xs font-semibold text-danger">{errors.consent}</p> : null}
+              <CheckboxRow
+                label="Email me occasional landlord updates"
+                hint="Optional. No spam. Unsubscribe any time."
+                checked={marketing}
+                onChange={(e) => setMarketing(e.target.checked)}
+              />
+              {submitError ? <Alert tone="danger" title="Could not create the order">{submitError}</Alert> : null}
+            </>
+          ) : null}
+        </div>
+
+        <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-5">
+          <Button variant="outline" onClick={back} disabled={step === 0 || submitting}>
+            Back
+          </Button>
+          {step < 3 ? (
+            <Button onClick={next}>
+              Continue
+              <IconArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button onClick={submit} variant="accent" disabled={submitting}>
+              {submitting ? "Creating order…" : "Continue to secure payment"}
+              <IconLock className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+        <p className="mt-3 text-center text-[11px] text-muted">
+          Your draft stays in this browser until you pay. No card details are collected here.
+        </p>
+      </Card>
+
+      <aside className="space-y-4 lg:sticky lg:top-28">
+        <Card className="overflow-hidden p-0">
+          <div className="bg-forest p-5 text-white">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-lime">Live check</p>
+            {started ? (
+              <div className="mt-2 flex items-end justify-between">
+                <p className="display text-3xl">{result.readinessScore}/100</p>
+                <Pill tone={result.blockers.length ? "red" : result.warnings.length ? "amber" : "green"}>
+                  {result.blockers.length ? "Fix blockers" : result.warnings.length ? "Check warnings" : "Ready"}
+                </Pill>
+              </div>
+            ) : (
+              <p className="display mt-2 text-2xl">Start with the tenancy</p>
+            )}
+          </div>
+          <div className="space-y-3 p-5">
+            {started ? (
+              <>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted">Notice period</span>
+                  <span className="font-bold text-ink">{result.noticeLabel}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted">Earliest court</span>
+                  <span className="font-bold text-ink">{formatDate(result.earliestCourtDate)}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted">Blockers</span>
+                  <span className="font-bold text-danger">{result.blockers.length}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted">Warnings</span>
+                  <span className="font-bold text-[#8a5b00]">{result.warnings.length}</span>
+                </div>
+                <div className="rule" />
+              </>
+            ) : (
+              <p className="text-sm leading-relaxed text-muted">
+                Add the tenancy dates, rent and at least one ground. The score, notice period and earliest court date
+                appear here as you type.
+              </p>
+            )}
+            <p className="text-[11px] leading-relaxed text-muted">
+              The live check updates as you type. It is a preparation aid, not legal advice.
+            </p>
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-muted">What's included</p>
+          <ul className="mt-3 space-y-2">
+            {products.section8.includes.slice(0, 6).map((item) => (
+              <li key={item} className="flex gap-2 text-sm text-ink/85">
+                <IconCheck className="mt-0.5 h-4 w-4 shrink-0 text-forest" />
+                {item}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex items-end justify-between border-t border-line pt-4">
+            <div>
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-muted">One-off</p>
+              <p className="display text-3xl text-forest">£39</p>
+            </div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
+              <IconShield className="h-4 w-4 text-forest" /> Secure
+            </span>
+          </div>
+        </Card>
+
+        <div className="rounded-2xl bg-surface p-5 text-sm leading-relaxed text-muted">
+          <IconInfo className="mb-2 h-5 w-5 text-forest" />
+          <strong className="text-ink">Not sure?</strong> Run the{" "}
+          <Link href="/section-8-notice/validity" className="font-bold text-forest underline">
+            free checker
+          </Link>{" "}
+          first. It uses the same rules and takes two minutes.
+        </div>
+      </aside>
+    </div>
+  );
+}
